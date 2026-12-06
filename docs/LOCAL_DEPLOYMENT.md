@@ -64,13 +64,15 @@ python -m streamlit run app.py
 
 ## Deployment readiness
 
-Public hosting is not yet recommended as a one-click deployment because the dashboard expects local data and model artifacts that are not included in the repository. Before deploying publicly:
+The public Portfolio Demo, aggregate benchmark summary and aggregate fairness table are data-independent and can be hosted as a portfolio showcase. The Applicant Assessment and live SHAP workflows remain local-only unless a compatible model artifact, enriched applicant data and a privacy/security design are supplied.
 
-1. Decide which model artifacts are safe and necessary to host.
-2. Keep raw applicant-level datasets and predictions private.
-3. Add authentication and authorization if any applicant data or model inference is exposed.
+Before exposing live inference publicly:
+
+1. Decide which model artifacts are safe and necessary to host; do not assume a serialized model is automatically safe to expose.
+2. Keep raw applicant-level datasets and individual predictions private.
+3. Add authentication, authorization, rate limiting and input validation for any live applicant-data workflow.
 4. Pin and test package versions and validate the target hosting environment.
 5. Add monitoring, model-version tracking, rollback and operational controls.
 6. Conduct external validation, privacy review, security review and appropriate legal/compliance review.
 
-Do not upload the Home Credit raw tables, enriched applicant files, applicant-level prediction outputs, model binaries or secrets to the public repository. This prototype must not be used for autonomous lending decisions.
+Do not upload the Home Credit raw tables, enriched applicant files, applicant-level prediction outputs, private model artifacts or secrets to the public repository. This prototype must not be used for autonomous lending decisions.
