@@ -56,7 +56,7 @@ The earlier fairness ablation demonstrates trade-offs: removing CODE_GENDER redu
 
 ## Explainability
 
-SHAP workflows provide global feature importance and applicant-level explanations for the earlier enriched logistic workflow. Explanations describe model-score contributions and are not causal explanations. Confirm model/artifact compatibility before interpreting an explanation alongside results from another benchmark version.
+The live applicant SHAP workflow explains the active local calibrated model and samples its background rows from the advanced benchmark development partition. Saved global SHAP plots and precomputed example explanations belong to the earlier enriched Logistic Regression workflow unless regenerated. Explanations describe raw model-score contributions and are not causal explanations.
 
 ## Limitations and risks
 
