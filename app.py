@@ -127,6 +127,18 @@ def load_json_report(filename):
         return None
 
 
+def load_public_benchmark_summary():
+    path = ROOT / "assets" / "public_benchmark_summary.json"
+    if not path.exists():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        return payload if isinstance(payload, dict) else None
+    except (OSError, json.JSONDecodeError) as error:
+        st.warning(f"Could not read public benchmark summary: {error}")
+        return None
+
+
 def show_missing_report(filename):
 
     st.info(
@@ -263,7 +275,10 @@ if page == "Overview":
         """
     )
 
-    benchmark_results = load_json_report("final_benchmark_metrics.json")
+    benchmark_results = (
+        load_json_report("final_benchmark_metrics.json")
+        or load_public_benchmark_summary()
+    )
     final_metrics = (
         benchmark_results.get("final_test_metrics", {})
         if benchmark_results else {}
@@ -271,9 +286,14 @@ if page == "Overview":
 
     if final_metrics:
         st.markdown("### Latest benchmark · final holdout")
+        metric_source = (
+            "Local final-test report"
+            if report_file("final_benchmark_metrics.json").exists()
+            else "Published aggregate benchmark summary"
+        )
         st.caption(
             f"Selected model: {benchmark_results.get('selected_model', 'Not recorded')} "
-            "· Metrics below belong to the advanced benchmark final-test partition."
+            f"· {metric_source}. These are advanced benchmark final-test metrics."
         )
         col1, col2, col3, col4 = st.columns(4)
         col1.metric("ROC-AUC", f"{final_metrics.get('roc_auc', float('nan')):.4f}")
@@ -756,8 +776,15 @@ elif page == "Model Performance":
         "Latest benchmark results, model selection and threshold behaviour",
     )
 
-    final_results = load_json_report("final_benchmark_metrics.json")
+    final_results = (
+        load_json_report("final_benchmark_metrics.json")
+        or load_public_benchmark_summary()
+    )
     leaderboard = load_report("benchmark_cv_leaderboard.csv")
+    if leaderboard is None:
+        public_summary = load_public_benchmark_summary()
+        if public_summary and public_summary.get("cv_leaderboard"):
+            leaderboard = pd.DataFrame(public_summary["cv_leaderboard"])
 
     if final_results and final_results.get("final_test_metrics"):
         metrics = final_results["final_test_metrics"]
@@ -832,6 +859,10 @@ elif page == "Model Performance":
 
     current_fairness = load_report("final_benchmark_fairness_summary.csv")
     current_groups = load_report("final_benchmark_group_metrics.csv")
+    if current_fairness is None:
+        public_summary = load_public_benchmark_summary()
+        if public_summary and public_summary.get("fairness_summary"):
+            current_fairness = pd.DataFrame(public_summary["fairness_summary"])
     if current_fairness is not None:
         st.divider()
         st.markdown("### Current benchmark · final-test subgroup disparities")
@@ -889,6 +920,10 @@ elif page == "Fairness & Calibration":
 
     current_group_metrics = load_report("final_benchmark_group_metrics.csv")
     current_fairness_summary = load_report("final_benchmark_fairness_summary.csv")
+    if current_fairness_summary is None:
+        public_summary = load_public_benchmark_summary()
+        if public_summary and public_summary.get("fairness_summary"):
+            current_fairness_summary = pd.DataFrame(public_summary["fairness_summary"])
     if current_fairness_summary is not None:
         st.markdown("### Current advanced benchmark · final-test subgroup diagnostics")
         st.caption(
