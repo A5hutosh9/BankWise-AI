@@ -917,6 +917,9 @@ elif page == "Fairness & Calibration":
         st.markdown("#### Between-group disparity ranges")
         st.caption(
             "Each gap is the maximum minus minimum subgroup metric. "
+            "Columns ending in 'groups_ge_200' exclude groups with fewer "
+            "than 200 applicants and are preferable for cautious comparison. "
+            "Columns ending in 'all_groups' retain every group for transparency. "
             "These are descriptive comparisons, not fairness pass/fail tests."
         )
         st.dataframe(
