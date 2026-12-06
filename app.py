@@ -27,8 +27,6 @@ TEST_DATA_FILE = (
     DATA_DIR / "application_test_enriched.csv"
 )
 
-BENCHMARK_MODEL_FILE = MODEL_DIR / "final_benchmark_calibrated.joblib"
-LEGACY_MODEL_FILE = MODEL_DIR / "enriched_logistic_calibrated.joblib"
 ACTIVE_MODEL_INFO = resolve_active_model(ROOT)
 
 
