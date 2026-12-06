@@ -400,7 +400,10 @@ if page == "Overview":
         )
 
     else:
-        show_missing_report("model_comparison.csv")
+        st.info(
+            "The earlier baseline comparison table is kept in local research reports "
+            "and is not bundled with the public portfolio demo."
+        )
 
     st.markdown(
         """
@@ -945,375 +948,376 @@ elif page == "Fairness & Calibration":
                 )
         st.divider()
 
-    st.markdown("### Earlier fairness research (separate baseline model and validation split)")
-    st.caption(
-        "The gender sensitivity, gender ablation and 2,000-replicate bootstrap "
-        "reports below belong to earlier baseline experiments. They are valuable "
-        "research findings but are not measurements of the advanced final benchmark model."
-    )
-
-    calibration_data = load_report(
-        "calibrated_subgroup_calibration.csv"
-    )
-
-    fairness_data = load_report(
-        "calibrated_fairness_thresholds.csv"
-    )
-
-    st.markdown("### Gender Feature Sensitivity Check")
-
-    st.write(
-        "This diagnostic compares each test applicant's calibrated "
-        "probability with a counterfactual copy where CODE_GENDER is "
-        "switched between F and M while all other input columns are held "
-        "fixed. It measures model sensitivity, not causality or legal fairness."
-    )
-
-    gender_sensitivity = load_report(
-        "gender_sensitivity_summary.csv"
-    )
-    gender_overall = load_report(
-        "gender_sensitivity_overall.csv"
-    )
-
-    if gender_overall is not None:
-        st.markdown("#### Overall sensitivity")
-        st.dataframe(
-            gender_overall,
-            use_container_width=True,
-            hide_index=True,
-        )
-    else:
-        st.info(
-            "Sensitivity report not generated yet. Run "
-            "`python -m src.evaluation.gender_sensitivity_audit` "
-            "from the project root, then refresh this page."
-        )
-
-    if gender_sensitivity is not None:
-        st.markdown("#### Results by original gender")
-        st.dataframe(
-            gender_sensitivity,
-            use_container_width=True,
-            hide_index=True,
-        )
-
-    st.divider()
-
-    st.markdown("### Gender-Excluded Model Ablation")
-
-    st.write(
-        "Compares the existing enriched calibrated model with an "
-        "otherwise equivalent model retrained without CODE_GENDER. "
-        "Both are evaluated on the same held-out validation applicants. "
-        "Removing one feature does not guarantee fairness because other "
-        "features may act as proxies."
-    )
-
-    ablation_comparison = load_report(
-        "gender_ablation_model_comparison.csv"
-    )
-    ablation_disparity = load_report(
-        "gender_ablation_disparity_summary.csv"
-    )
-    ablation_subgroups = load_report(
-        "gender_ablation_subgroup_metrics.csv"
-    )
-
-    if ablation_comparison is not None:
-        st.markdown("#### Predictive performance")
-        st.dataframe(
-            ablation_comparison,
-            use_container_width=True,
-            hide_index=True,
-        )
-    else:
-        st.info(
-            "Ablation results are not available yet. Run "
-            "`python -m src.evaluation.gender_ablation_audit` "
-            "from the project root, then refresh this page."
-        )
-
-    if ablation_disparity is not None:
-        st.markdown("#### Between-group disparity ranges")
+    with st.expander("Earlier fairness experiments · baseline model and validation split", expanded=False):
+        st.markdown("### Earlier fairness research (separate baseline model and validation split)")
         st.caption(
-            "Each gap is the maximum minus minimum subgroup metric. "
-            "Columns ending in 'groups_ge_200' exclude groups with fewer "
-            "than 200 applicants and are preferable for cautious comparison. "
-            "Columns ending in 'all_groups' retain every group for transparency. "
-            "These are descriptive comparisons, not fairness pass/fail tests."
-        )
-        st.dataframe(
-            ablation_disparity,
-            use_container_width=True,
-            hide_index=True,
+            "The gender sensitivity, gender ablation and 2,000-replicate bootstrap "
+            "reports below belong to earlier baseline experiments. They are valuable "
+            "research findings but are not measurements of the advanced final benchmark model."
         )
 
-    if ablation_subgroups is not None:
-        with st.expander("View detailed subgroup results"):
+        calibration_data = load_report(
+            "calibrated_subgroup_calibration.csv"
+        )
+
+        fairness_data = load_report(
+            "calibrated_fairness_thresholds.csv"
+        )
+
+        st.markdown("### Gender Feature Sensitivity Check")
+
+        st.write(
+            "This diagnostic compares each test applicant's calibrated "
+            "probability with a counterfactual copy where CODE_GENDER is "
+            "switched between F and M while all other input columns are held "
+            "fixed. It measures model sensitivity, not causality or legal fairness."
+        )
+
+        gender_sensitivity = load_report(
+            "gender_sensitivity_summary.csv"
+        )
+        gender_overall = load_report(
+            "gender_sensitivity_overall.csv"
+        )
+
+        if gender_overall is not None:
+            st.markdown("#### Overall sensitivity")
             st.dataframe(
-                ablation_subgroups,
+                gender_overall,
+                use_container_width=True,
+                hide_index=True,
+            )
+        else:
+            st.info(
+                "Sensitivity report not generated yet. Run "
+                "`python -m src.evaluation.gender_sensitivity_audit` "
+                "from the project root, then refresh this page."
+            )
+
+        if gender_sensitivity is not None:
+            st.markdown("#### Results by original gender")
+            st.dataframe(
+                gender_sensitivity,
                 use_container_width=True,
                 hide_index=True,
             )
 
-    st.divider()
+        st.divider()
 
-    st.markdown("### Paired Bootstrap Confidence Interval Audit")
+        st.markdown("### Gender-Excluded Model Ablation")
 
-    st.write(
-        "This analysis compares the gender-included and gender-excluded "
-        "models using paired bootstrap resampling on the same validation "
-        "applicants. Confidence intervals summarize uncertainty on this "
-        "validation sample; they do not certify fairness or legal compliance."
-    )
-
-    bootstrap_performance = load_report(
-        "bootstrap_model_performance_ci.csv"
-    )
-    bootstrap_subgroups = load_report(
-        "bootstrap_subgroup_disparity_ci.csv"
-    )
-
-    if bootstrap_performance is not None:
-        st.markdown("#### Overall predictive performance differences")
-        st.caption(
-            "Differences are gender-excluded minus gender-included. "
-            "For ROC-AUC and Average Precision, positive is better; "
-            "for Brier Score and Log Loss, negative is better. "
-            "A 95% interval containing zero does not clearly distinguish "
-            "the observed difference from zero in this bootstrap analysis. "
-            "Holm-adjusted p-values correct for multiple comparisons within "
-            "the overall-metric family and subgroup-disparity family. "
-            "The displayed confidence intervals remain nominal, unadjusted 95% intervals."
-        )
-        performance_columns = [
-            "metric",
-            "with_gender_point_estimate",
-            "without_gender_point_estimate",
-            "difference_without_minus_with",
-            "ci_lower_95",
-            "ci_upper_95",
-            "ci_excludes_zero",
-            "bootstrap_p_value",
-            "holm_adjusted_p_value",
-            "holm_significant_0_05",
-        ]
-        available_performance_columns = [
-            column for column in performance_columns
-            if column in bootstrap_performance.columns
-        ]
-        st.dataframe(
-            bootstrap_performance[available_performance_columns],
-            use_container_width=True,
-            hide_index=True,
-        )
-    else:
-        st.info(
-            "Bootstrap performance intervals are not available yet. Run "
-            "`python -m src.evaluation.bootstrap_fairness_audit` "
-            "from the project root, then refresh this page."
+        st.write(
+            "Compares the existing enriched calibrated model with an "
+            "otherwise equivalent model retrained without CODE_GENDER. "
+            "Both are evaluated on the same held-out validation applicants. "
+            "Removing one feature does not guarantee fairness because other "
+            "features may act as proxies."
         )
 
-    if bootstrap_subgroups is not None:
-        st.markdown("#### Subgroup disparity-gap differences")
-
-        attribute_options_bootstrap = sorted(
-            bootstrap_subgroups["attribute"].dropna().unique()
+        ablation_comparison = load_report(
+            "gender_ablation_model_comparison.csv"
         )
-        selected_bootstrap_attribute = st.selectbox(
-            "Demographic attribute for bootstrap results",
-            attribute_options_bootstrap,
-            key="bootstrap_fairness_attribute",
+        ablation_disparity = load_report(
+            "gender_ablation_disparity_summary.csv"
+        )
+        ablation_subgroups = load_report(
+            "gender_ablation_subgroup_metrics.csv"
         )
 
-        selected_bootstrap_rows = bootstrap_subgroups[
-            bootstrap_subgroups["attribute"]
-            == selected_bootstrap_attribute
-        ].copy()
+        if ablation_comparison is not None:
+            st.markdown("#### Predictive performance")
+            st.dataframe(
+                ablation_comparison,
+                use_container_width=True,
+                hide_index=True,
+            )
+        else:
+            st.info(
+                "Ablation results are not available yet. Run "
+                "`python -m src.evaluation.gender_ablation_audit` "
+                "from the project root, then refresh this page."
+            )
 
-        subgroup_columns = [
-            "attribute",
-            "metric",
-            "threshold",
-            "with_gender_disparity_gap",
-            "without_gender_disparity_gap",
-            "difference_without_minus_with",
-            "ci_lower_95",
-            "ci_upper_95",
-            "ci_excludes_zero",
-            "bootstrap_p_value",
-            "holm_adjusted_p_value",
-            "holm_significant_0_05",
-            "groups_included_min_200",
-            "groups_excluded_below_200",
-            "group_sample_counts",
-        ]
-        available_subgroup_columns = [
-            column for column in subgroup_columns
-            if column in selected_bootstrap_rows.columns
-        ]
-        st.dataframe(
-            selected_bootstrap_rows[available_subgroup_columns],
-            use_container_width=True,
-            hide_index=True,
+        if ablation_disparity is not None:
+            st.markdown("#### Between-group disparity ranges")
+            st.caption(
+                "Each gap is the maximum minus minimum subgroup metric. "
+                "Columns ending in 'groups_ge_200' exclude groups with fewer "
+                "than 200 applicants and are preferable for cautious comparison. "
+                "Columns ending in 'all_groups' retain every group for transparency. "
+                "These are descriptive comparisons, not fairness pass/fail tests."
+            )
+            st.dataframe(
+                ablation_disparity,
+                use_container_width=True,
+                hide_index=True,
+            )
+
+        if ablation_subgroups is not None:
+            with st.expander("View detailed subgroup results"):
+                st.dataframe(
+                    ablation_subgroups,
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+        st.divider()
+
+        st.markdown("### Paired Bootstrap Confidence Interval Audit")
+
+        st.write(
+            "This analysis compares the gender-included and gender-excluded "
+            "models using paired bootstrap resampling on the same validation "
+            "applicants. Confidence intervals summarize uncertainty on this "
+            "validation sample; they do not certify fairness or legal compliance."
         )
 
-        st.caption(
-            "A negative disparity-gap difference means the measured "
-            "between-group gap is smaller without CODE_GENDER. The primary "
-            "bootstrap gap uses groups with at least 200 validation records; "
-            "smaller groups are listed as excluded in the report."
+        bootstrap_performance = load_report(
+            "bootstrap_model_performance_ci.csv"
+        )
+        bootstrap_subgroups = load_report(
+            "bootstrap_subgroup_disparity_ci.csv"
         )
 
-    st.divider()
-
-    st.divider()
-
-    if calibration_data is not None:
-
-        st.markdown("### Subgroup Calibration")
-
-        model_options = sorted(
-            calibration_data["model"].unique()
-        )
-
-        selected_model = st.selectbox(
-            "Select model",
-            model_options,
-            key="fairness_model",
-        )
-
-        filtered = calibration_data[
-            calibration_data["model"] == selected_model
-        ]
-
-        attribute_options = sorted(
-            filtered["attribute"].unique()
-        )
-
-        selected_attribute = st.selectbox(
-            "Select demographic attribute",
-            attribute_options,
-        )
-
-        selected = filtered[
-            filtered["attribute"] == selected_attribute
-        ]
-
-        display_columns = [
-            "group",
-            "applicants",
-            "positive_cases",
-            "actual_event_rate",
-            "mean_predicted_probability",
-            "calibration_gap",
-            "brier_score",
-            "small_group_warning",
-        ]
-
-        available = [
-            column
-            for column in display_columns
-            if column in selected.columns
-        ]
-
-        st.dataframe(
-            selected[available],
-            use_container_width=True,
-            hide_index=True,
-        )
-
-        chart = selected.set_index("group")[
-            [
-                "actual_event_rate",
-                "mean_predicted_probability",
+        if bootstrap_performance is not None:
+            st.markdown("#### Overall predictive performance differences")
+            st.caption(
+                "Differences are gender-excluded minus gender-included. "
+                "For ROC-AUC and Average Precision, positive is better; "
+                "for Brier Score and Log Loss, negative is better. "
+                "A 95% interval containing zero does not clearly distinguish "
+                "the observed difference from zero in this bootstrap analysis. "
+                "Holm-adjusted p-values correct for multiple comparisons within "
+                "the overall-metric family and subgroup-disparity family. "
+                "The displayed confidence intervals remain nominal, unadjusted 95% intervals."
+            )
+            performance_columns = [
+                "metric",
+                "with_gender_point_estimate",
+                "without_gender_point_estimate",
+                "difference_without_minus_with",
+                "ci_lower_95",
+                "ci_upper_95",
+                "ci_excludes_zero",
+                "bootstrap_p_value",
+                "holm_adjusted_p_value",
+                "holm_significant_0_05",
             ]
-        ]
-
-        st.markdown("#### Actual vs Predicted Event Rates")
-
-        st.bar_chart(chart)
-
-    else:
-
-        show_missing_report(
-            "calibrated_subgroup_calibration.csv"
-        )
-
-    st.divider()
-
-    st.markdown("### Fairness Threshold Analysis")
-
-    if fairness_data is not None:
-
-        selected_model_threshold = st.selectbox(
-            "Model for threshold analysis",
-            sorted(fairness_data["model"].unique()),
-            key="threshold_model_fairness",
-        )
-
-        selected_attribute_threshold = st.selectbox(
-            "Demographic attribute",
-            sorted(fairness_data["attribute"].unique()),
-            key="threshold_attribute_fairness",
-        )
-
-        selected_threshold = st.select_slider(
-            "Classification threshold",
-            options=sorted(
-                fairness_data["threshold"].unique()
-            ),
-            value=0.10,
-        )
-
-        result = fairness_data[
-            (
-                fairness_data["model"]
-                == selected_model_threshold
+            available_performance_columns = [
+                column for column in performance_columns
+                if column in bootstrap_performance.columns
+            ]
+            st.dataframe(
+                bootstrap_performance[available_performance_columns],
+                use_container_width=True,
+                hide_index=True,
             )
-            &
-            (
-                fairness_data["attribute"]
-                == selected_attribute_threshold
+        else:
+            st.info(
+                "Bootstrap performance intervals are not available yet. Run "
+                "`python -m src.evaluation.bootstrap_fairness_audit` "
+                "from the project root, then refresh this page."
             )
-            &
-            (
-                fairness_data["threshold"]
-                == selected_threshold
-            )
-        ]
 
-        if not result.empty:
+        if bootstrap_subgroups is not None:
+            st.markdown("#### Subgroup disparity-gap differences")
+
+            attribute_options_bootstrap = sorted(
+                bootstrap_subgroups["attribute"].dropna().unique()
+            )
+            selected_bootstrap_attribute = st.selectbox(
+                "Demographic attribute for bootstrap results",
+                attribute_options_bootstrap,
+                key="bootstrap_fairness_attribute",
+            )
+
+            selected_bootstrap_rows = bootstrap_subgroups[
+                bootstrap_subgroups["attribute"]
+                == selected_bootstrap_attribute
+            ].copy()
+
+            subgroup_columns = [
+                "attribute",
+                "metric",
+                "threshold",
+                "with_gender_disparity_gap",
+                "without_gender_disparity_gap",
+                "difference_without_minus_with",
+                "ci_lower_95",
+                "ci_upper_95",
+                "ci_excludes_zero",
+                "bootstrap_p_value",
+                "holm_adjusted_p_value",
+                "holm_significant_0_05",
+                "groups_included_min_200",
+                "groups_excluded_below_200",
+                "group_sample_counts",
+            ]
+            available_subgroup_columns = [
+                column for column in subgroup_columns
+                if column in selected_bootstrap_rows.columns
+            ]
+            st.dataframe(
+                selected_bootstrap_rows[available_subgroup_columns],
+                use_container_width=True,
+                hide_index=True,
+            )
+
+            st.caption(
+                "A negative disparity-gap difference means the measured "
+                "between-group gap is smaller without CODE_GENDER. The primary "
+                "bootstrap gap uses groups with at least 200 validation records; "
+                "smaller groups are listed as excluded in the report."
+            )
+
+        st.divider()
+
+        st.divider()
+
+        if calibration_data is not None:
+
+            st.markdown("### Subgroup Calibration")
+
+            model_options = sorted(
+                calibration_data["model"].unique()
+            )
+
+            selected_model = st.selectbox(
+                "Select model",
+                model_options,
+                key="fairness_model",
+            )
+
+            filtered = calibration_data[
+                calibration_data["model"] == selected_model
+            ]
+
+            attribute_options = sorted(
+                filtered["attribute"].unique()
+            )
+
+            selected_attribute = st.selectbox(
+                "Select demographic attribute",
+                attribute_options,
+            )
+
+            selected = filtered[
+                filtered["attribute"] == selected_attribute
+            ]
 
             display_columns = [
                 "group",
                 "applicants",
+                "positive_cases",
                 "actual_event_rate",
-                "risk_flag_rate",
-                "recall_tpr",
-                "false_positive_rate",
-                "precision",
+                "mean_predicted_probability",
+                "calibration_gap",
+                "brier_score",
                 "small_group_warning",
             ]
 
             available = [
                 column
                 for column in display_columns
-                if column in result.columns
+                if column in selected.columns
             ]
 
             st.dataframe(
-                result[available],
+                selected[available],
                 use_container_width=True,
                 hide_index=True,
             )
 
-    else:
+            chart = selected.set_index("group")[
+                [
+                    "actual_event_rate",
+                    "mean_predicted_probability",
+                ]
+            ]
 
-        show_missing_report(
-            "calibrated_fairness_thresholds.csv"
-        )
+            st.markdown("#### Actual vs Predicted Event Rates")
+
+            st.bar_chart(chart)
+
+        else:
+
+            show_missing_report(
+                "calibrated_subgroup_calibration.csv"
+            )
+
+        st.divider()
+
+        st.markdown("### Fairness Threshold Analysis")
+
+        if fairness_data is not None:
+
+            selected_model_threshold = st.selectbox(
+                "Model for threshold analysis",
+                sorted(fairness_data["model"].unique()),
+                key="threshold_model_fairness",
+            )
+
+            selected_attribute_threshold = st.selectbox(
+                "Demographic attribute",
+                sorted(fairness_data["attribute"].unique()),
+                key="threshold_attribute_fairness",
+            )
+
+            selected_threshold = st.select_slider(
+                "Classification threshold",
+                options=sorted(
+                    fairness_data["threshold"].unique()
+                ),
+                value=0.10,
+            )
+
+            result = fairness_data[
+                (
+                    fairness_data["model"]
+                    == selected_model_threshold
+                )
+                &
+                (
+                    fairness_data["attribute"]
+                    == selected_attribute_threshold
+                )
+                &
+                (
+                    fairness_data["threshold"]
+                    == selected_threshold
+                )
+            ]
+
+            if not result.empty:
+
+                display_columns = [
+                    "group",
+                    "applicants",
+                    "actual_event_rate",
+                    "risk_flag_rate",
+                    "recall_tpr",
+                    "false_positive_rate",
+                    "precision",
+                    "small_group_warning",
+                ]
+
+                available = [
+                    column
+                    for column in display_columns
+                    if column in result.columns
+                ]
+
+                st.dataframe(
+                    result[available],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+        else:
+
+            show_missing_report(
+                "calibrated_fairness_thresholds.csv"
+            )
 
     st.warning(
         "Subgroup differences require further investigation. "
@@ -1343,35 +1347,27 @@ elif page == "Explainable AI":
     )
 
     if shap_report is not None:
-
         st.markdown("### Global SHAP Feature Importance")
-
-        st.image(
-            str(
-                REPORT_DIR
-                / "shap_global_importance.png"
-            ),
-            use_container_width=True,
-        )
-
+        global_image = REPORT_DIR / "shap_global_importance.png"
+        if global_image.exists():
+            st.image(str(global_image), use_container_width=True)
+        else:
+            st.info("The saved global SHAP image is a local research artifact and is not bundled with the public demo.")
         st.markdown("### Top 25 Influential Features")
-
         st.dataframe(
             shap_report.head(25),
             use_container_width=True,
             hide_index=True,
         )
-
     else:
-
-        show_missing_report(
-            "shap_global_importance.csv"
+        st.info(
+            "Saved global SHAP values and images are generated in the local research "
+            "workflow and are not bundled with the public demo. Live applicant-level "
+            "SHAP is available when the local model and enriched data are installed."
         )
 
     st.divider()
-
     st.markdown("### Individual Applicant Explanations")
-
     cases = {
         "Lowest predicted probability": (
             "shap_waterfall_lowest_probability.png",
@@ -1386,42 +1382,29 @@ elif page == "Explainable AI":
             "shap_local_highest_probability.csv",
         ),
     }
-
     selected_case = st.selectbox(
         "Select an explanation case",
         list(cases.keys()),
     )
-
     image_name, csv_name = cases[selected_case]
-
     image_path = REPORT_DIR / image_name
-
-    if image_path.exists():
-
-        st.image(
-            str(image_path),
-            use_container_width=True,
-        )
-
-    else:
-
-        show_missing_report(image_name)
-
     local_data = load_report(csv_name)
 
+    if image_path.exists():
+        st.image(str(image_path), use_container_width=True)
     if local_data is not None:
-
         st.markdown("### Individual Feature Contributions")
-
         st.dataframe(
             local_data.head(20),
             use_container_width=True,
             hide_index=True,
         )
-
-    else:
-
-        show_missing_report(csv_name)
+    if not image_path.exists() and local_data is None:
+        st.info(
+            "Saved applicant explanation examples are local-only artifacts. "
+            "Use Applicant Assessment with the local model and private enriched "
+            "test dataset to generate a live explanation."
+        )
 
     st.info(
         "SHAP explanations describe contributions to the underlying "
