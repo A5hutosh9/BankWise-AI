@@ -1037,6 +1037,105 @@ elif page == "Fairness & Calibration":
 
     st.divider()
 
+    st.markdown("### Paired Bootstrap Confidence Interval Audit")
+
+    st.write(
+        "This analysis compares the gender-included and gender-excluded "
+        "models using paired bootstrap resampling on the same validation "
+        "applicants. Confidence intervals summarize uncertainty on this "
+        "validation sample; they do not certify fairness or legal compliance."
+    )
+
+    bootstrap_performance = load_report(
+        "bootstrap_model_performance_ci.csv"
+    )
+    bootstrap_subgroups = load_report(
+        "bootstrap_subgroup_disparity_ci.csv"
+    )
+
+    if bootstrap_performance is not None:
+        st.markdown("#### Overall predictive performance differences")
+        st.caption(
+            "Differences are gender-excluded minus gender-included. "
+            "For ROC-AUC and Average Precision, positive is better; "
+            "for Brier Score and Log Loss, negative is better. "
+            "A 95% interval containing zero does not clearly distinguish "
+            "the observed difference from zero in this bootstrap analysis."
+        )
+        performance_columns = [
+            "metric",
+            "with_gender_point_estimate",
+            "without_gender_point_estimate",
+            "difference_without_minus_with",
+            "ci_lower_95",
+            "ci_upper_95",
+            "ci_excludes_zero",
+        ]
+        available_performance_columns = [
+            column for column in performance_columns
+            if column in bootstrap_performance.columns
+        ]
+        st.dataframe(
+            bootstrap_performance[available_performance_columns],
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info(
+            "Bootstrap performance intervals are not available yet. Run "
+            "`python -m src.evaluation.bootstrap_fairness_audit` "
+            "from the project root, then refresh this page."
+        )
+
+    if bootstrap_subgroups is not None:
+        st.markdown("#### Subgroup disparity-gap differences")
+
+        attribute_options_bootstrap = sorted(
+            bootstrap_subgroups["attribute"].dropna().unique()
+        )
+        selected_bootstrap_attribute = st.selectbox(
+            "Demographic attribute for bootstrap results",
+            attribute_options_bootstrap,
+            key="bootstrap_fairness_attribute",
+        )
+
+        selected_bootstrap_rows = bootstrap_subgroups[
+            bootstrap_subgroups["attribute"]
+            == selected_bootstrap_attribute
+        ].copy()
+
+        subgroup_columns = [
+            "attribute",
+            "metric",
+            "threshold",
+            "with_gender_disparity_gap",
+            "without_gender_disparity_gap",
+            "difference_without_minus_with",
+            "ci_lower_95",
+            "ci_upper_95",
+            "ci_excludes_zero",
+            "groups_included_min_200",
+            "groups_excluded_below_200",
+        ]
+        available_subgroup_columns = [
+            column for column in subgroup_columns
+            if column in selected_bootstrap_rows.columns
+        ]
+        st.dataframe(
+            selected_bootstrap_rows[available_subgroup_columns],
+            use_container_width=True,
+            hide_index=True,
+        )
+
+        st.caption(
+            "A negative disparity-gap difference means the measured "
+            "between-group gap is smaller without CODE_GENDER. The primary "
+            "bootstrap gap uses groups with at least 200 validation records; "
+            "smaller groups are listed as excluded in the report."
+        )
+
+    st.divider()
+
     if calibration_data is not None:
 
         st.markdown("### Subgroup Calibration")
