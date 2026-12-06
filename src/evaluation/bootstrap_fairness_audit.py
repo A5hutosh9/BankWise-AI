@@ -267,7 +267,10 @@ def bootstrap_overall(
 def subgroup_metric_values(y, probabilities, threshold):
     y = np.asarray(y, dtype=int)
     probabilities = np.asarray(probabilities, dtype=float)
-    predicted = probabilities >= threshold
+    # Calibration-gap calculations do not depend on a threshold.
+    # Use a harmless default only to keep the shared metric helper safe.
+    prediction_threshold = 0.5 if threshold is None else threshold
+    predicted = probabilities >= prediction_threshold
 
     positives = y == 1
     negatives = y == 0
