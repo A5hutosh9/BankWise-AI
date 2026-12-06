@@ -44,3 +44,21 @@ def test_subgroup_metrics_return_expected_rates():
     assert np.isclose(metrics["risk_flag_rate"], 0.75)
     assert np.isclose(metrics["recall_tpr"], 1.0)
     assert np.isclose(metrics["false_positive_rate"], 0.5)
+
+
+def test_holm_adjust_is_monotonic_and_preserves_original_order():
+    from src.evaluation.bootstrap_fairness_audit import holm_adjust
+
+    adjusted = holm_adjust(np.array([0.03, 0.001, 0.02, 0.50]))
+
+    assert np.allclose(adjusted, np.array([0.04, 0.004, 0.04, 0.50]))
+
+
+def test_holm_adjust_handles_nan_values():
+    from src.evaluation.bootstrap_fairness_audit import holm_adjust
+
+    adjusted = holm_adjust(np.array([0.01, np.nan, 0.04]))
+
+    assert np.isclose(adjusted[0], 0.02)
+    assert np.isnan(adjusted[1])
+    assert np.isclose(adjusted[2], 0.04)
