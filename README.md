@@ -159,6 +159,8 @@ interpretation and limitations. See the
 completed 2,000-replicate results and research conclusion. See
 [Affordability and Human Review](docs/AFFORDABILITY_AND_HUMAN_REVIEW.md) for
 the calculator and policy assumptions, and
+[Advanced Model Benchmark](docs/MODEL_BENCHMARK.md) for the split, candidate
+models, metrics and holdout safeguards. Also see
 [Local Deployment](docs/LOCAL_DEPLOYMENT.md) for local setup and deployment
 readiness.
 
