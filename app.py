@@ -377,305 +377,197 @@ elif page == "Applicant Assessment":
 
     show_page_header(
         "Applicant Risk Assessment",
-        "Look up an existing applicant from the Home Credit test dataset",
+        "Look up an existing applicant and explain the model prediction",
     )
 
     st.info(
-        "This demonstration scores existing test-dataset applicants. "
-        "It does not create a new applicant profile from manually "
-        "entered information."
+        "This demonstration uses existing applicants from the "
+        "Home Credit test dataset. It does not approve or reject loans."
     )
 
-    if not CALIBRATED_MODEL_FILE.exists():
-        st.error(
-            "Calibrated model file is missing. "
-            "Run the calibration pipeline first."
+    # Keep the selected applicant and SHAP output across Streamlit reruns.
+    if "selected_applicant_id" not in st.session_state:
+        st.session_state.selected_applicant_id = None
+
+    if "live_shap_result" not in st.session_state:
+        st.session_state.live_shap_result = None
+
+    with st.form("applicant_lookup_form"):
+        applicant_id_input = st.text_input(
+            "Applicant ID (SK_ID_CURR)",
+            placeholder="Enter a valid test applicant ID",
+        )
+        submitted = st.form_submit_button(
+            "Assess Applicant",
+            type="primary",
+            use_container_width=True,
         )
 
-    else:
-
-        st.markdown("### Applicant Lookup")
-
-        with st.form("applicant_lookup_form"):
-
-            applicant_id_input = st.text_input(
-                "Applicant ID (SK_ID_CURR)",
-                placeholder="Enter an applicant ID",
-            )
-
-            submitted = st.form_submit_button(
-                "Assess Applicant",
-                type="primary",
-                use_container_width=True,
-            )
-
-        if submitted:
-
-            if not applicant_id_input.strip():
-
-                st.error("Please enter an applicant ID.")
-
+    if submitted:
+        try:
+            new_applicant_id = int(applicant_id_input.strip())
+            if new_applicant_id <= 0:
+                st.error("Enter a positive applicant ID.")
             else:
+                st.session_state.selected_applicant_id = new_applicant_id
+                st.session_state.live_shap_result = None
+        except ValueError:
+            st.error("Applicant ID must be a valid integer.")
 
-                try:
+    applicant_id = st.session_state.selected_applicant_id
 
-                    applicant_id = int(
-                        applicant_id_input.strip()
+    if applicant_id is None:
+        st.info("Enter an applicant ID and click Assess Applicant to begin.")
+    else:
+        try:
+            with st.spinner("Loading applicant and calibrated model..."):
+                model = load_model()
+                applicants = load_test_applicants()
+
+            if applicant_id not in applicants.index:
+                st.error(
+                    "Applicant ID not found in the test dataset. "
+                    "Please use an ID from application_test_enriched.csv."
+                )
+                st.session_state.selected_applicant_id = None
+                st.session_state.live_shap_result = None
+            else:
+                applicant = applicants.loc[[applicant_id]]
+
+                if applicant.shape[1] != 390:
+                    st.error(
+                        f"Feature mismatch: expected 390, "
+                        f"received {applicant.shape[1]}."
+                    )
+                else:
+                    probability = float(model.predict_proba(applicant)[0, 1])
+
+                    st.divider()
+                    st.markdown("### Assessment Result")
+
+                    col1, col2 = st.columns(2)
+                    col1.metric(
+                        "Payment-Difficulty Probability",
+                        f"{probability:.2%}",
+                    )
+                    col2.metric("Applicant ID", str(applicant_id))
+
+                    st.progress(min(max(probability, 0.0), 1.0))
+
+                    st.caption(
+                        "This estimates the dataset's recorded "
+                        "payment-difficulty outcome. It is not a "
+                        "loan approval probability."
                     )
 
-                    with st.spinner(
-                        "Loading model and applicant records..."
+                    st.markdown("### Applicant Feature Information")
+
+                    display_fields = [
+                        "AMT_INCOME_TOTAL",
+                        "AMT_CREDIT",
+                        "AMT_ANNUITY",
+                        "AMT_GOODS_PRICE",
+                        "DAYS_BIRTH",
+                        "NAME_EDUCATION_TYPE",
+                        "OCCUPATION_TYPE",
+                        "NAME_INCOME_TYPE",
+                        "NAME_HOUSING_TYPE",
+                    ]
+                    present_fields = [
+                        column for column in display_fields
+                        if column in applicant.columns
+                    ]
+                    details = applicant[present_fields].T.reset_index()
+                    details.columns = ["Feature", "Value"]
+                    st.dataframe(
+                        details,
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+
+                    st.divider()
+                    st.markdown("### Applicant-Specific SHAP Explanation")
+
+                    if st.button(
+                        "Generate SHAP Explanation",
+                        key=f"live_shap_{applicant_id}",
+                        type="primary",
+                        use_container_width=True,
                     ):
+                        try:
+                            with st.spinner(
+                                "Calculating SHAP contributions across "
+                                "the five underlying models..."
+                            ):
+                                from src.evaluation.live_shap import explain_applicant
 
-                        model = load_model()
-                        applicants = load_test_applicants()
+                                result = explain_applicant(
+                                    calibrated_model=model,
+                                    applicant=applicant,
+                                )
+                                st.session_state.live_shap_result = result["features"]
 
-                    if applicant_id not in applicants.index:
+                            st.success("SHAP explanation generated.")
+                        except Exception as error:
+                            st.error("Unable to generate the SHAP explanation.")
+                            st.exception(error)
 
-                        st.error(
-                            "Applicant ID not found in the test dataset."
+                    # Render saved results on every rerun after generation.
+                    shap_features = st.session_state.live_shap_result
+
+                    if shap_features is not None:
+                        st.markdown("#### Features pushing the score higher")
+                        positive = shap_features[
+                            shap_features["mean_shap_contribution"] > 0
+                        ].head(10)
+
+                        if not positive.empty:
+                            st.bar_chart(
+                                positive.sort_values(
+                                    "mean_shap_contribution"
+                                ).set_index("feature")[
+                                    "mean_shap_contribution"
+                                ]
+                            )
+                        else:
+                            st.info("No positive contributions found.")
+
+                        st.markdown("#### Features pushing the score lower")
+                        negative = shap_features[
+                            shap_features["mean_shap_contribution"] < 0
+                        ].head(10)
+
+                        if not negative.empty:
+                            st.bar_chart(
+                                negative.sort_values(
+                                    "mean_shap_contribution"
+                                ).set_index("feature")[
+                                    "mean_shap_contribution"
+                                ]
+                            )
+                        else:
+                            st.info("No negative contributions found.")
+
+                        st.markdown("#### Detailed SHAP Contributions")
+                        st.dataframe(
+                            shap_features.head(25),
+                            use_container_width=True,
+                            hide_index=True,
                         )
 
-                    else:
+                        st.caption(
+                            "Contributions are averaged across the five "
+                            "underlying logistic models. They explain the "
+                            "raw logistic decision score, not direct changes "
+                            "in calibrated probability, and do not establish "
+                            "causation."
+                        )
 
-                        applicant = applicants.loc[
-                            [applicant_id]
-                        ]
-
-                        if applicant.shape[1] != 390:
-                            st.error(
-                                "Feature count mismatch. "
-                                f"Expected 390, received "
-                                f"{applicant.shape[1]}."
-                            )
-
-                        else:
-
-                            # Calibrated probability prediction.
-                            probability = float(
-                                model.predict_proba(
-                                    applicant
-                                )[0, 1]
-                            )
-
-                            st.divider()
-
-                            st.markdown("### Assessment Result")
-
-                            col1, col2 = st.columns(2)
-
-                            with col1:
-
-                                st.metric(
-                                    "Predicted Payment-Difficulty Probability",
-                                    f"{probability:.2%}",
-                                )
-
-                            with col2:
-
-                                st.metric(
-                                    "Applicant ID",
-                                    str(applicant_id),
-                                )
-
-                            st.progress(
-                                min(
-                                    max(probability, 0.0),
-                                    1.0,
-                                )
-                            )
-
-                            st.markdown(
-                                """
-                                **Interpretation:** The displayed value
-                                estimates the probability of the dataset's
-                                recorded payment-difficulty outcome.
-                                It is not a loan approval probability.
-                                """
-                            )
-
-                            st.divider()
-
-                            st.markdown(
-                                "### Applicant Feature Information"
-                            )
-
-                            # Display a few available application fields.
-                            display_fields = [
-                                "AMT_INCOME_TOTAL",
-                                "AMT_CREDIT",
-                                "AMT_ANNUITY",
-                                "AMT_GOODS_PRICE",
-                                "DAYS_BIRTH",
-                                "NAME_EDUCATION_TYPE",
-                                "OCCUPATION_TYPE",
-                                "NAME_INCOME_TYPE",
-                                "NAME_HOUSING_TYPE",
-                            ]
-
-                            present_fields = [
-                                column
-                                for column in display_fields
-                                if column in applicant.columns
-                            ]
-
-                            details = applicant[
-                                present_fields
-                            ].T.reset_index()
-
-                            details.columns = [
-                                "Feature",
-                                "Value",
-                            ]
-
-                            st.dataframe(
-                                details,
-                                use_container_width=True,
-                                hide_index=True,
-                            )
-
-                            st.success(
-                                "Applicant assessment completed."
-                            )
-
-                            st.caption(
-                                "Prediction generated using "
-                                "the calibrated enriched logistic model."
-                            )
-
-                            st.divider()
-
-                            st.markdown(
-                                "### Applicant-specific SHAP explanation"
-                            )
-
-                            if st.button(
-                                "Generate SHAP Explanation",
-                                key=f"live_shap_{applicant_id}",
-                                use_container_width=True,
-                            ):
-
-                                with st.spinner(
-                                    "Calculating applicant-specific explanations..."
-                                ):
-
-                                    from src.evaluation.live_shap import (
-                                        explain_applicant,
-                                    )
-
-                                    explanation = explain_applicant(
-                                        calibrated_model=model,
-                                        applicant=applicant,
-                                    )
-
-                                shap_features = explanation["features"]
-
-                                st.success(
-                                    "Applicant explanation generated."
-                                )
-
-                                st.metric(
-                                    "Underlying average logistic decision score",
-                                    f"{explanation['mean_decision_score']:.4f}",
-                                )
-
-                                st.caption(
-                                    "This score is on the raw logistic scale, "
-                                    "not the calibrated probability."
-                                )
-
-                                positive_features = (
-                                    shap_features[
-                                        shap_features[
-                                            "mean_shap_contribution"
-                                        ] > 0
-                                    ]
-                                    .head(10)
-                                )
-
-                                negative_features = (
-                                    shap_features[
-                                        shap_features[
-                                            "mean_shap_contribution"
-                                        ] < 0
-                                    ]
-                                    .head(10)
-                                )
-
-                                st.markdown(
-                                    "#### Features pushing the score higher"
-                                )
-
-                                if not positive_features.empty:
-
-                                    st.bar_chart(
-                                        positive_features
-                                        .sort_values(
-                                            "mean_shap_contribution"
-                                        )
-                                        .set_index("feature")[
-                                            "mean_shap_contribution"
-                                        ]
-                                    )
-
-                                else:
-                                    st.info(
-                                        "No positive contributions found."
-                                    )
-
-                                st.markdown(
-                                    "#### Features pushing the score lower"
-                                )
-
-                                if not negative_features.empty:
-
-                                    st.bar_chart(
-                                        negative_features
-                                        .sort_values(
-                                            "mean_shap_contribution"
-                                        )
-                                        .set_index("feature")[
-                                            "mean_shap_contribution"
-                                        ]
-                                    )
-
-                                else:
-                                    st.info(
-                                        "No negative contributions found."
-                                    )
-
-                                st.markdown(
-                                    "#### Detailed SHAP contributions"
-                                )
-
-                                st.dataframe(
-                                    shap_features.head(25),
-                                    use_container_width=True,
-                                    hide_index=True,
-                                )
-
-                                st.caption(
-                                    "Contributions are averaged across "
-                                    "the five underlying logistic models. "
-                                    "They explain the raw logistic decision "
-                                    "score, not direct changes in calibrated "
-                                    "probability. They do not establish causation."
-                                )
-
-
-                except ValueError:
-
-                    st.error(
-                        "Applicant ID must be a valid integer."
-                    )
-
-                except FileNotFoundError as error:
-
-                    st.error(str(error))
-
-                except Exception as error:
-
-                    st.exception(error)
+        except FileNotFoundError as error:
+            st.error(str(error))
+        except Exception as error:
+            st.error("Applicant assessment failed.")
+            st.exception(error)
 
 
 # ============================================================
