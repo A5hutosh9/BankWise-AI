@@ -1678,7 +1678,7 @@ elif page == "Portfolio Demo":
             comparison = pd.DataFrame(
                 [
                     {"Scenario": "Baseline", "DTI (%)": base["dti_percent"], "EMI (₹)": base["monthly_emi"]},
-                    {"Scenario": "Income −10%, rate +2pp", "DTI (%)": stressed["dti_percent"], "EMI (₹)": stressed["monthly_emi"]},
+                    {"Scenario": f"Income −{income_shock_percent}%, rate +{rate_shock_points:g}pp", "DTI (%)": stressed["dti_percent"], "EMI (₹)": stressed["monthly_emi"]},
                 ]
             ).set_index("Scenario")
             st.markdown("#### Baseline vs stressed")
