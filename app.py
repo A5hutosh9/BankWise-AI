@@ -407,15 +407,16 @@ elif page == "Applicant Assessment":
             "not a lending decision threshold."
         )
 
-        minimum_probability = st.slider(
+        minimum_probability_percent = st.slider(
             "Minimum payment-difficulty probability",
-            min_value=0.0,
-            max_value=1.0,
-            value=0.40,
-            step=0.05,
-            format="%.0%%",
+            min_value=0,
+            max_value=100,
+            value=40,
+            step=5,
+            format="%d%%",
             key="candidate_minimum_probability",
         )
+        minimum_probability = minimum_probability_percent / 100.0
 
         if st.button(
             "Find matching applicants",
