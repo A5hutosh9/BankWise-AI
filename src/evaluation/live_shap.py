@@ -26,7 +26,7 @@ BACKGROUND_SIZE = 50
 
 # ============================================================
 # LOAD A REPRODUCIBLE TRAINING BACKGROUND SAMPLE
-# Uses the original training partition only.
+# Uses a reproducible sample from the advanced benchmark development partition only.
 # ============================================================
 
 @lru_cache(maxsize=2)
@@ -46,18 +46,27 @@ def load_background_sample(
 
     indices = np.arange(len(targets))
 
-    train_indices, _ = train_test_split(
+    # Match the advanced benchmark's 70/15/15 seed-42 split.
+    # SHAP background rows are sampled from development only, never from
+    # validation or the final-test partition.
+    development_validation_indices, _ = train_test_split(
         indices,
-        test_size=0.20,
+        test_size=0.15,
         random_state=RANDOM_STATE,
         stratify=targets,
+    )
+    development_indices, _ = train_test_split(
+        development_validation_indices,
+        test_size=(0.15 / 0.85),
+        random_state=RANDOM_STATE,
+        stratify=targets.iloc[development_validation_indices],
     )
 
     rng = np.random.default_rng(RANDOM_STATE)
 
     selected_positions = rng.choice(
-        train_indices,
-        size=min(BACKGROUND_SIZE, len(train_indices)),
+        development_indices,
+        size=min(BACKGROUND_SIZE, len(development_indices)),
         replace=False,
     )
 
