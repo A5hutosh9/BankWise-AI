@@ -349,7 +349,11 @@ if page == "Overview":
 
     st.divider()
 
-    st.markdown("### Model Comparison")
+    st.markdown("### Earlier baseline model comparison")
+    st.caption(
+        "This table is retained as a historical comparison from the earlier "
+        "baseline experiment; the latest advanced benchmark metrics are shown above."
+    )
 
     if model_comparison is not None:
 
@@ -671,7 +675,7 @@ elif page == "Applicant Assessment":
                                     calibrated_model=model,
                                     applicant=applicant,
                                 )
-                                st.session_state.live_shap_result = result["features"]
+                                st.session_state.live_shap_result = result
 
                             st.success("SHAP explanation generated.")
                         except Exception as error:
@@ -679,7 +683,12 @@ elif page == "Applicant Assessment":
                             st.exception(error)
 
                     # Render saved results on every rerun after generation.
-                    shap_features = st.session_state.live_shap_result
+                    shap_result = st.session_state.live_shap_result
+                    shap_features = (
+                        shap_result["features"]
+                        if isinstance(shap_result, dict)
+                        else shap_result
+                    )
 
                     if shap_features is not None:
                         st.markdown("#### Features pushing the score higher")
@@ -722,11 +731,11 @@ elif page == "Applicant Assessment":
                         )
 
                         st.caption(
-                            "Contributions are averaged across the five "
-                            "underlying logistic models. They explain the "
-                            "raw logistic decision score, not direct changes "
-                            "in calibrated probability, and do not establish "
-                            "causation."
+                            f"Contributions are averaged across "
+                            f"{shap_result.get('ensemble_members', 'the available')} "
+                            f"underlying logistic model member(s). They explain "
+                            f"the raw logistic decision score, not direct changes "
+                            f"in calibrated probability, and do not establish causation."
                         )
 
         except FileNotFoundError as error:
@@ -808,6 +817,18 @@ elif page == "Model Performance":
             )
     else:
         st.info("No advanced benchmark leaderboard found in the local reports folder.")
+
+    threshold_curve = load_report("benchmark_validation_threshold_curve.csv")
+    if threshold_curve is not None and "f2_score" in threshold_curve.columns:
+        st.divider()
+        st.markdown("### Validation threshold selection")
+        st.line_chart(
+            threshold_curve.set_index("threshold")[["precision", "recall", "f2_score"]]
+        )
+        st.caption(
+            "The threshold is chosen on validation data by F2 maximization. "
+            "It is a research operating point, not a lending cutoff."
+        )
 
     current_fairness = load_report("final_benchmark_fairness_summary.csv")
     current_groups = load_report("final_benchmark_group_metrics.csv")
