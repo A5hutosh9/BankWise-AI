@@ -392,6 +392,126 @@ elif page == "Applicant Assessment":
     if "live_shap_result" not in st.session_state:
         st.session_state.live_shap_result = None
 
+    if "risk_candidate_table" not in st.session_state:
+        st.session_state.risk_candidate_table = None
+
+    st.markdown("### Find applicants by predicted probability")
+
+    with st.expander(
+        "Browse the test dataset (no need to guess applicant IDs)",
+        expanded=True,
+    ):
+        st.caption(
+            "Choose a minimum predicted probability, then search the "
+            "existing test applicants. This is an exploratory lookup, "
+            "not a lending decision threshold."
+        )
+
+        minimum_probability = st.slider(
+            "Minimum payment-difficulty probability",
+            min_value=0.0,
+            max_value=1.0,
+            value=0.40,
+            step=0.05,
+            format="%.0%%",
+            key="candidate_minimum_probability",
+        )
+
+        if st.button(
+            "Find matching applicants",
+            key="find_risk_candidates",
+            use_container_width=True,
+        ):
+            try:
+                with st.spinner(
+                    "Scoring the test applicants and finding matches..."
+                ):
+                    candidate_model = load_model()
+                    candidate_applicants = load_test_applicants()
+                    candidate_probabilities = candidate_model.predict_proba(
+                        candidate_applicants
+                    )[:, 1]
+
+                    candidate_table = pd.DataFrame(
+                        {
+                            "Applicant ID": candidate_applicants.index.to_numpy(),
+                            "Predicted probability": candidate_probabilities,
+                        }
+                    )
+
+                    candidate_table = (
+                        candidate_table[
+                            candidate_table["Predicted probability"]
+                            >= minimum_probability
+                        ]
+                        .sort_values(
+                            "Predicted probability",
+                            ascending=False,
+                        )
+                        .head(100)
+                        .reset_index(drop=True)
+                    )
+
+                    st.session_state.risk_candidate_table = candidate_table
+
+            except Exception as error:
+                st.error("Could not search the test applicants.")
+                st.exception(error)
+
+        candidate_table = st.session_state.risk_candidate_table
+
+        if candidate_table is not None:
+            if candidate_table.empty:
+                st.warning(
+                    "No applicants matched that probability level. "
+                    "Try a lower minimum and search again."
+                )
+            else:
+                st.success(
+                    f"Found matching applicants. Showing up to "
+                    f"{len(candidate_table)} candidates, sorted from "
+                    "highest to lowest predicted probability."
+                )
+
+                display_candidates = candidate_table.head(10).copy()
+                display_candidates["Predicted probability"] = (
+                    display_candidates["Predicted probability"].map(
+                        lambda value: f"{value:.2%}"
+                    )
+                )
+                st.dataframe(
+                    display_candidates,
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+                candidate_options = {
+                    (
+                        f"{int(row['Applicant ID'])} — "
+                        f"{row['Predicted probability']:.2%}"
+                    ): int(row["Applicant ID"])
+                    for _, row in candidate_table.iterrows()
+                }
+
+                selected_candidate_label = st.selectbox(
+                    "Choose an applicant to assess",
+                    options=list(candidate_options.keys()),
+                    key="risk_candidate_selection",
+                )
+
+                if st.button(
+                    "Assess selected applicant",
+                    key="assess_selected_candidate",
+                    type="primary",
+                    use_container_width=True,
+                ):
+                    st.session_state.selected_applicant_id = (
+                        candidate_options[selected_candidate_label]
+                    )
+                    st.session_state.live_shap_result = None
+
+    st.divider()
+
     with st.form("applicant_lookup_form"):
         applicant_id_input = st.text_input(
             "Applicant ID (SK_ID_CURR)",
