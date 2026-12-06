@@ -38,3 +38,17 @@ def test_pressure_indicator_is_not_a_probability():
     assert result["band"] == "HIGHER PRESSURE"
     assert "dti_ratio" in result
     assert "probability" not in result
+
+
+
+def test_pressure_band_respects_selected_dti_reference():
+    result = financial_pressure_indicator(
+        {
+            "dti_ratio": 0.50,
+            "disposable_monthly_income": 25000,
+            "total_monthly_debt": 25000,
+        },
+        max_dti_ratio=0.60,
+    )
+
+    assert result["band"] == "MODERATE PRESSURE"
