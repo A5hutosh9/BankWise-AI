@@ -38,7 +38,9 @@ DEMO_PROFILES: dict[str, dict[str, Any]] = {
 }
 
 
-def financial_pressure_indicator(affordability: dict[str, Any]) -> dict[str, Any]:
+def financial_pressure_indicator(
+    affordability: dict[str, Any], max_dti_ratio: float = 0.40
+) -> dict[str, Any]:
     """Classify only the arithmetic affordability scenario using demo rules."""
     dti = float(affordability["dti_ratio"])
     income = float(affordability["disposable_monthly_income"]) + float(
@@ -47,20 +49,24 @@ def financial_pressure_indicator(affordability: dict[str, Any]) -> dict[str, Any
     disposable = float(affordability["disposable_monthly_income"])
     reasons: list[str] = []
 
-    if disposable <= 0 or dti >= 0.40:
+    if not 0 < max_dti_ratio <= 1:
+        raise ValueError("max_dti_ratio must be greater than 0 and at most 1.")
+
+    moderate_dti_reference = 0.75 * max_dti_ratio
+    if disposable <= 0 or dti >= max_dti_ratio:
         band = "HIGHER PRESSURE"
         reasons.append(
-            "Estimated monthly debt reaches or exceeds the illustrative 40% DTI reference, or disposable income is not positive."
+            f"Estimated monthly debt reaches or exceeds the selected {max_dti_ratio:.0%} DTI reference, or disposable income is not positive."
         )
-    elif dti >= 0.30 or disposable < 0.25 * income:
+    elif dti >= moderate_dti_reference or disposable < 0.25 * income:
         band = "MODERATE PRESSURE"
         reasons.append(
-            "The scenario uses at least 30% of monthly income for debt or leaves less than 25% as disposable income."
+            f"The scenario uses at least {moderate_dti_reference:.0%} of monthly income for debt or leaves less than 25% as disposable income."
         )
     else:
         band = "LOWER PRESSURE"
         reasons.append(
-            "The scenario remains below the illustrative 30% DTI and retains at least 25% of income as disposable income."
+            f"The scenario remains below the illustrative {moderate_dti_reference:.0%} DTI watch level and retains at least 25% of income as disposable income."
         )
 
     return {
@@ -101,8 +107,8 @@ def run_demo_scenario(
         tenure_months=tenure_months,
         max_dti_ratio=max_dti_ratio,
     )
-    base_pressure = financial_pressure_indicator(base)
-    stressed_pressure = financial_pressure_indicator(stressed)
+    base_pressure = financial_pressure_indicator(base, max_dti_ratio)
+    stressed_pressure = financial_pressure_indicator(stressed, max_dti_ratio)
     return {
         "base": base,
         "base_pressure": base_pressure,
