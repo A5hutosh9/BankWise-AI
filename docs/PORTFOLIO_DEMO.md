@@ -11,7 +11,7 @@ It uses fictional financial scenarios and the public affordability calculation c
 - Three fictional starting profiles that can be edited.
 - EMI, total interest, total repayment, debt-to-income ratio and disposable-income calculations.
 - A transparent, illustrative financial-pressure indicator based only on scenario DTI and remaining income.
-- A configurable what-if stress test: 10% lower monthly income and a 2 percentage-point higher annual interest rate.
+- A configurable what-if stress test in which the visitor selects the income reduction (0–30%) and interest-rate increase (0–10 percentage points). The starting values are 10% and 2 percentage points.
 - Downloadable JSON scenario summary that contains only the visitor's synthetic inputs and calculated values.
 
 ## Interpretation
