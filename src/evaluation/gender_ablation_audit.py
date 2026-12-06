@@ -162,7 +162,13 @@ def classification_metrics(y_true, probabilities, threshold):
         "recall_tpr": tp / positives if positives else np.nan,
         "false_positive_rate": fp / negatives if negatives else np.nan,
         "precision": tp / predicted_positives if predicted_positives else np.nan,
-        "balanced_accuracy": balanced_accuracy_score(y_true, predicted),
+        # Balanced accuracy is undefined when a subgroup contains only
+        # one actual class. Return NaN explicitly instead of triggering
+        # sklearn single-class warnings or implying a valid score.
+        "balanced_accuracy": (
+            ((tp / positives) + (tn / negatives)) / 2
+            if positives and negatives else np.nan
+        ),
         "true_positive": tp,
         "true_negative": tn,
         "false_positive": fp,
@@ -229,31 +235,44 @@ def subgroup_metrics(y_true, probabilities, groups, model_name):
 
 
 def disparity_summary(subgroups):
+    """Report metric ranges with all groups and with small groups excluded."""
     rows = []
     metric_names = ["risk_flag_rate", "recall_tpr", "false_positive_rate"]
 
+    def metric_range(frame, column):
+        values = frame[column].dropna()
+        if len(values) < 2:
+            return np.nan
+        return float(values.max() - values.min())
+
     for (model_name, attribute), group in subgroups.groupby(["model", "attribute"]):
+        adequate = group.loc[~group["small_group_warning"]]
+
         row = {
             "model": model_name,
             "attribute": attribute,
-            "groups_compared": int(len(group)),
+            "groups_compared_all": int(len(group)),
+            "small_groups_excluded": int(group["small_group_warning"].sum()),
+            "groups_compared_min_200": int(len(adequate)),
             "small_group_present": bool(group["small_group_warning"].any()),
+            "max_minus_min_calibration_gap_all_groups": metric_range(
+                group, "calibration_gap"
+            ),
+            "max_minus_min_calibration_gap_groups_ge_200": metric_range(
+                adequate, "calibration_gap"
+            ),
         }
-
-        calibration_gaps = group["calibration_gap"].dropna()
-        row["max_minus_min_calibration_gap"] = (
-            float(calibration_gaps.max() - calibration_gaps.min())
-            if len(calibration_gaps) else np.nan
-        )
 
         for threshold in THRESHOLDS:
             for metric in metric_names:
                 column = f"{metric}_at_{threshold:.2f}"
-                values = group[column].dropna()
-                row[f"{metric}_gap_at_{threshold:.2f}"] = (
-                    float(values.max() - values.min())
-                    if len(values) else np.nan
+                row[f"{metric}_gap_all_groups_at_{threshold:.2f}"] = (
+                    metric_range(group, column)
                 )
+                row[f"{metric}_gap_groups_ge_200_at_{threshold:.2f}"] = (
+                    metric_range(adequate, column)
+                )
+
         rows.append(row)
 
     return pd.DataFrame(rows)
