@@ -203,6 +203,9 @@ fixed seed-42 split; they are not external validation.
 - [x] Add a leakage-aware advanced model benchmark workflow and holdout evaluation script.
 - [x] Add affordability calculations and a human-review-only policy layer.
 - [x] Extend the Streamlit dashboard and add unit tests.
+- [x] Add a data-independent portfolio demo with adjustable repayment stress testing and downloadable synthetic reports.
+- [x] Add active-model artifact precedence, metadata-based feature alignment and explicit report provenance.
+- [x] Add model card and architecture documentation.
 - [x] Run the advanced benchmark locally on the private enriched dataset and review final-test results.
 - [ ] Validate results on an external or temporally separate dataset.
 - [ ] Add authentication, monitoring, model-version controls and deployment security before any public hosting.
