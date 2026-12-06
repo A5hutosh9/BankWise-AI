@@ -215,11 +215,11 @@ with st.sidebar:
 
     st.caption("Dataset: Home Credit Default Risk")
 
-    st.caption("Model: Calibrated Logistic Regression")
+    st.caption("Baseline: Calibrated Logistic Regression")
 
-    st.caption("Features: 390")
+    st.caption("Advanced candidates: Logistic, Random Forest, Gradient Boosting")
 
-    st.caption("Validation: 80/20 stratified split")
+    st.caption("Benchmark split: 70/15/15 (after local run)")
 
     st.divider()
 
