@@ -8,7 +8,7 @@ BankWise AI is an educational, portfolio-grade prototype for exploring credit-ri
 
 ## Project goals
 
-- Estimate probability of default (PD) using a documented, reproducible ML pipeline.
+- Estimate the Home Credit dataset's recorded payment-difficulty outcome using a documented, reproducible ML pipeline; this is not a loan-approval prediction.
 - Evaluate models with metrics suited to imbalanced credit-risk data.
 - Calibrate predicted probabilities and assess their reliability.
 - Calculate loan affordability metrics such as EMI, debt-to-income ratio (DTI), and disposable income when the required inputs are available.
@@ -42,26 +42,31 @@ BankWise AI is an educational, portfolio-grade prototype for exploring credit-ri
 - A transparent human-review-only policy layer. It never automatically approves or rejects an application.
 - Streamlit pages for applicant assessment, model evaluation, fairness monitoring, explainability, and affordability / human review.
 - Unit tests and GitHub Actions checks on Python 3.11 and 3.12.
+- A model card, architecture diagrams, and a local model registry that prefers the advanced benchmark artifact and aligns its feature schema from metadata.
+- A portfolio demo that works without private data or model artifacts, with fictional affordability profiles, stress testing and downloadable synthetic reports.
 - Raw datasets, enriched applicant-level rows, trained models, predictions and generated reports are kept local and excluded from Git.
 
 ## Repository structure
 
 ```text
 BankWise-AI/
-├── data/
-│   └── raw/                 # Put application_train.csv here (not committed)
+├── app.py
+├── data/                    # Raw and enriched data stay local
 ├── docs/
-│   └── DATASET_CARD.md
-├── models/                  # Generated locally (not committed)
-├── reports/                 # Generated locally (not committed)
+│   ├── ARCHITECTURE.md
+│   ├── MODEL_CARD.md
+│   ├── PORTFOLIO_DEMO.md
+│   └── evaluation and deployment reports
+├── models/                  # Local model artifacts; not committed
+├── reports/                 # Local generated reports; not committed
 ├── src/
-│   ├── data/
-│   │   ├── audit_dataset.py
-│   │   └── preprocessing.py
+│   ├── data/                # Auditing and feature engineering
+│   ├── decision/            # Affordability and human-review policy
+│   ├── demo/                # Synthetic portfolio demo scenarios
+│   ├── evaluation/          # Benchmark, fairness and SHAP workflows
+│   ├── inference/           # Active model registry and feature alignment
 │   └── models/
-│       └── train_baseline.py
 ├── tests/
-│   └── test_preprocessing.py
 ├── requirements.txt
 └── README.md
 ```
@@ -166,7 +171,25 @@ the calculator and policy assumptions, and
 [Advanced Model Benchmark](docs/MODEL_BENCHMARK.md) for the split, candidate
 models, metrics and holdout safeguards. Also see
 [Local Deployment](docs/LOCAL_DEPLOYMENT.md) for local setup and deployment
-readiness.
+readiness. Also read the
+[Model Card](docs/MODEL_CARD.md),
+[Portfolio Demo Guide](docs/PORTFOLIO_DEMO.md), and
+[Architecture Overview](docs/ARCHITECTURE.md).
+
+## Latest advanced benchmark results
+
+The current local benchmark selected Logistic Regression using five-fold
+development cross-validation Average Precision. Its final 46,127-row holdout
+reported ROC-AUC **0.7712**, Average Precision **0.2535**, Brier score
+**0.06725**, and Log Loss **0.24282**. At the validation-selected F2 threshold
+of **0.08085**, final-test precision was **17.10%**, recall **70.68%**, and
+the risk-flag rate **33.36%**.
+
+The threshold is a research screening point, not an approval/rejection cutoff.
+The precision and false-positive count mean the flagged cases require careful
+human assessment. See the model card and benchmark report for interpretation
+and limitations. These results are specific to the Home Credit dataset and
+fixed seed-42 split; they are not external validation.
 
 ## Development roadmap
 
