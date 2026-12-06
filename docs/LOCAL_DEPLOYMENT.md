@@ -1,8 +1,12 @@
 # Local Run and Deployment Readiness
 
-## Current recommended run mode
+## Current run modes
 
-BankWise-AI currently depends on local Home Credit data, locally generated enriched feature tables, calibrated model files, SHAP outputs and evaluation reports. Those items are deliberately excluded from the public Git repository. The supported run mode is local development on the machine that holds the data and model artifacts.
+**Portfolio Demo:** the Portfolio Demo page runs without Home Credit data, enriched applicant files, model binaries or local reports. It uses fictional inputs for affordability calculations and a clearly labelled illustrative stress test. It does not perform ML inference.
+
+**Full local assessment:** the Applicant Assessment page requires local Home Credit enriched applicant data and a compatible model artifact. The dashboard prefers models/final_benchmark_calibrated.joblib and falls back to models/enriched_logistic_calibrated.joblib only when the advanced artifact is absent. When the advanced model is active, its local final_benchmark_metadata.json is used to align features in the recorded model order.
+
+Private datasets, models, generated predictions and reports remain excluded from the public Git repository.
 
 ## Windows PowerShell setup
 
@@ -23,9 +27,9 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ~~~
 
-## Required local artifacts
+## Required local artifacts for full applicant assessment
 
-Before running the dashboard or advanced benchmark, generate the enriched data and existing calibrated baseline artifacts using the project's data-processing and evaluation workflow. Keep raw data, enriched applicant-level rows, reports and model files on the local machine.
+The Portfolio Demo does not require these files. To use the full local applicant assessment, generate the enriched data and model artifacts using the project's data-processing and evaluation workflow. Keep raw data, enriched applicant-level rows, reports and model files on the local machine.
 
 The advanced benchmark expects:
 
@@ -51,6 +55,8 @@ The default workflow creates development, validation and final-test partitions o
 For a larger cross-validation sample, use the command option --cv-sample-rows 0 to use all development rows. This can substantially increase runtime and memory use. The script refuses to overwrite existing final-test results unless --force-final-test is provided. Do not use that flag to repeatedly tune against the same final test set; reserve a new independent holdout for a new final performance claim.
 
 ## Run Streamlit
+
+The Portfolio Demo can be opened immediately after installing dependencies. The local Applicant Assessment page requires the private artifacts described above.
 
 ~~~powershell
 python -m streamlit run app.py
