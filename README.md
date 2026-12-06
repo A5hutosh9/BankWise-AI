@@ -26,44 +26,38 @@ BankWise AI is an educational, portfolio-grade prototype for exploring credit-ri
 5. **Human oversight.** Borderline, missing, or out-of-distribution cases should be referred for review rather than treated as automatic decisions.
 6. **Privacy by design.** Use public or synthetic data only. Never commit real applicant data, credentials, API keys, or personally identifiable information.
 
-## Planned architecture
+## Current implementation
+
+- Dataset card for the Home Credit Default Risk application data.
+- Data-quality audit script.
+- Preprocessing helper for the special `DAYS_EMPLOYED = 365243` value.
+- First Logistic Regression training pipeline with a stratified holdout split.
+- Metrics output includes ROC-AUC, Average Precision, Recall, Precision, F1, Balanced Accuracy, and Brier score.
+- Local datasets, model artifacts, and generated reports are excluded from Git.
+
+## Repository structure
 
 ```text
 BankWise-AI/
-├── app/                 # User-facing dashboard
-├── api/                 # Optional FastAPI service
-├── configs/             # Reproducible experiment settings
 ├── data/
-│   ├── raw/             # Downloaded data (not committed)
-│   ├── interim/
-│   └── processed/
-├── docs/                # Methodology, model card, and data card
-├── models/              # Local model artifacts (not committed)
-├── notebooks/           # Exploratory analysis
+│   └── raw/                 # Put application_train.csv here (not committed)
+├── docs/
+│   └── DATASET_CARD.md
+├── models/                  # Generated locally (not committed)
+├── reports/                 # Generated locally (not committed)
 ├── src/
-│   ├── data/             # Data loading and validation
-│   ├── features/         # Feature engineering
-│   ├── models/           # Training and inference
-│   ├── evaluation/       # Metrics and calibration
-│   ├── explainability/   # Model explanations
-│   ├── fairness/         # Subgroup evaluation
-│   └── underwriting/     # Transparent policy and affordability rules
-└── tests/                # Automated tests
+│   ├── data/
+│   │   ├── audit_dataset.py
+│   │   └── preprocessing.py
+│   └── models/
+│       └── train_baseline.py
+├── tests/
+│   └── test_preprocessing.py
+├── requirements.txt
+└── README.md
 ```
 
-## Planned development stages
-
-- [ ] Select and document a suitable public credit-risk dataset.
-- [ ] Build data validation, exploratory analysis, and leakage checks.
-- [ ] Create reproducible preprocessing and baseline models.
-- [ ] Compare stronger models using cross-validation and a held-out test set.
-- [ ] Add probability calibration and threshold analysis.
-- [ ] Implement affordability calculations with clearly stated assumptions.
-- [ ] Add explainability and subgroup fairness evaluation.
-- [ ] Build a human-review workflow and audit-friendly outputs.
-- [ ] Deliver the dashboard, tests, documentation, and deployment guide.
-
-## Initial setup
+## Setup
 
 Use Python 3.11 or 3.12.
 
@@ -73,11 +67,72 @@ cd BankWise-AI
 python -m venv .venv
 ```
 
-Activate the environment, then install dependencies once the project requirements are added.
+Activate the environment, then install dependencies:
 
-## Data and responsible use
+**Windows PowerShell**
+```powershell
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
 
-The project will use public, appropriately licensed datasets or synthetic examples. Dataset documentation will identify the target, population, collection period, known limitations, and permitted use. Sensitive attributes, where present in a dataset, will be handled only for documented fairness auditing and not silently used as predictive shortcuts.
+**macOS / Linux**
+```bash
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+## Add the dataset locally
+
+Download `application_train.csv` from the Home Credit Default Risk competition and place it at:
+
+```text
+data/raw/application_train.csv
+```
+
+The raw dataset is deliberately excluded from Git to avoid committing a large source file. Do not commit applicant-level personal or financial data.
+
+## Run the data audit
+
+From the repository root:
+
+```bash
+python -m src.data.audit_dataset --input data/raw/application_train.csv
+```
+
+This prints a data-quality profile and saves `reports/data_profile.json`.
+
+## Train the first baseline
+
+```bash
+python -m src.models.train_baseline --input data/raw/application_train.csv
+```
+
+The script uses a stratified 80/20 train/test split and fits imputers and encoders inside the training pipeline. It saves the model to `models/baseline_logistic_regression.joblib` and metrics to `reports/baseline_metrics.json`.
+
+The default 0.50 classification threshold is for baseline evaluation only. The probabilities are not yet calibrated, and this model predicts the dataset's recorded payment-difficulty target—not bank approval.
+
+## Run tests
+
+```bash
+pytest -q
+```
+
+## Development roadmap
+
+- [x] Select and document a public credit-risk dataset.
+- [x] Add data-quality audit and initial preprocessing.
+- [x] Add a reproducible Logistic Regression baseline pipeline.
+- [ ] Run and review baseline metrics on the full dataset.
+- [ ] Compare stronger models using cross-validation and a held-out test set.
+- [ ] Add probability calibration and threshold analysis.
+- [ ] Implement affordability calculations with clearly stated assumptions.
+- [ ] Add explainability and subgroup fairness evaluation.
+- [ ] Build a human-review workflow and audit-friendly outputs.
+- [ ] Deliver the dashboard, API, deployment guide, and final documentation.
+
+## Data limitations and responsible use
+
+The selected dataset represents a historical lending context and is not automatically representative of Indian borrowers or current lending markets. Its target records payment difficulties, not whether a loan was approved. Dataset documentation will identify the target, population, collection period, known limitations, and permitted use.
 
 Any displayed risk band or policy recommendation is a demonstration based on explicit assumptions—not a credit score, regulatory decision, or guarantee of repayment.
 
