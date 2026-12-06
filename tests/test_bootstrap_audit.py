@@ -51,7 +51,7 @@ def test_holm_adjust_is_monotonic_and_preserves_original_order():
 
     adjusted = holm_adjust(np.array([0.03, 0.001, 0.02, 0.50]))
 
-    assert np.allclose(adjusted, np.array([0.04, 0.004, 0.04, 0.50]))
+    assert np.allclose(adjusted, np.array([0.06, 0.004, 0.06, 0.50]))
 
 
 def test_holm_adjust_handles_nan_values():
