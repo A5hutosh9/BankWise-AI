@@ -83,6 +83,17 @@ cd BankWise-AI
 python -m venv .venv
 ```
 
+### Try the Portfolio Demo without private data
+
+The public demo does not need Home Credit downloads, local model files or applicant records.
+
+```powershell
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Open **Portfolio Demo** in the sidebar to try fictional scenarios, adjust affordability assumptions, run a repayment stress test and download a synthetic JSON report. The page does not run ML inference or claim to predict loan default.
+
 Activate the environment, then install dependencies:
 
 **Windows PowerShell**
