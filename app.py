@@ -839,6 +839,46 @@ elif page == "Fairness & Calibration":
         "calibrated_fairness_thresholds.csv"
     )
 
+    st.markdown("### Gender Feature Sensitivity Check")
+
+    st.write(
+        "This diagnostic compares each test applicant's calibrated "
+        "probability with a counterfactual copy where CODE_GENDER is "
+        "switched between F and M while all other input columns are held "
+        "fixed. It measures model sensitivity, not causality or legal fairness."
+    )
+
+    gender_sensitivity = load_report(
+        "gender_sensitivity_summary.csv"
+    )
+    gender_overall = load_report(
+        "gender_sensitivity_overall.csv"
+    )
+
+    if gender_overall is not None:
+        st.markdown("#### Overall sensitivity")
+        st.dataframe(
+            gender_overall,
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info(
+            "Sensitivity report not generated yet. Run "
+            "`python -m src.evaluation.gender_sensitivity_audit` "
+            "from the project root, then refresh this page."
+        )
+
+    if gender_sensitivity is not None:
+        st.markdown("#### Results by original gender")
+        st.dataframe(
+            gender_sensitivity,
+            use_container_width=True,
+            hide_index=True,
+        )
+
+    st.divider()
+
     if calibration_data is not None:
 
         st.markdown("### Subgroup Calibration")
