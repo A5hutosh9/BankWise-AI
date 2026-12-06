@@ -28,12 +28,16 @@ BankWise AI is an educational, portfolio-grade prototype for exploring credit-ri
 
 ## Current implementation
 
-- Dataset card for the Home Credit Default Risk application data.
-- Data-quality audit script.
-- Preprocessing helper for the special `DAYS_EMPLOYED = 365243` value.
-- First Logistic Regression training pipeline with a stratified holdout split.
-- Metrics output includes ROC-AUC, Average Precision, Recall, Precision, F1, Balanced Accuracy, and Brier score.
-- Local datasets, model artifacts, and generated reports are excluded from Git.
+- Home Credit multi-table feature engineering and applicant-level train/test enrichment, with join-coverage and schema reports generated locally.
+- Application-only and enriched Logistic Regression comparisons on a shared stratified validation split.
+- Sigmoid-calibrated model artifacts and probability-quality evaluation using ROC-AUC, Average Precision, Brier Score, Log Loss and calibration diagnostics.
+- SHAP global feature-importance and local applicant explanation workflows.
+- Subgroup calibration and threshold-based fairness analysis across gender, education and age groups.
+- Gender-feature sensitivity and gender-excluded model-ablation audits.
+- Paired 2,000-replicate bootstrap comparison with empirical p-values, Holm correction and subgroup sample-count reporting.
+- Streamlit dashboard pages for overview, applicant assessment, model performance, fairness and calibration, and explainable AI.
+- Unit tests and GitHub Actions checks on Python 3.11 and 3.12.
+- Raw datasets, applicant-level outputs, trained model artifacts and generated reports are kept local and excluded from Git.
 
 ## Repository structure
 
@@ -149,20 +153,24 @@ subgroup applicant, positive-case and negative-case counts. The displayed
 Use `--n-bootstrap 500` for a quicker check or a larger value for greater
 Monte Carlo stability. See
 [docs/BOOTSTRAP_AUDIT.md](docs/BOOTSTRAP_AUDIT.md) for the resampling design,
-interpretation and limitations.
+interpretation and limitations. See the
+[Fairness Evaluation Report](docs/FAIRNESS_EVALUATION_REPORT.md) for the
+completed 2,000-replicate results and research conclusion.
 
 ## Development roadmap
 
 - [x] Select and document a public credit-risk dataset.
-- [x] Add data-quality audit and initial preprocessing.
-- [x] Add a reproducible Logistic Regression baseline pipeline.
-- [ ] Run and review baseline metrics on the full dataset.
-- [ ] Compare stronger models using cross-validation and a held-out test set.
-- [ ] Add probability calibration and threshold analysis.
+- [x] Add data-quality audit, preprocessing and multi-table feature engineering.
+- [x] Train and evaluate application-only and enriched Logistic Regression baselines.
+- [x] Add probability calibration and threshold-based evaluation.
+- [x] Add SHAP explainability and subgroup fairness evaluation.
+- [x] Add gender sensitivity, gender ablation and paired-bootstrap robustness analysis.
+- [x] Build the Streamlit research dashboard and automated tests.
+- [x] Document the dataset and final paired-bootstrap fairness evaluation.
+- [ ] Compare stronger model families using cross-validation and a clearly separated final test set.
 - [ ] Implement affordability calculations with clearly stated assumptions.
-- [ ] Add explainability and subgroup fairness evaluation.
-- [ ] Build a human-review workflow and audit-friendly outputs.
-- [ ] Deliver the dashboard, API, deployment guide, and final documentation.
+- [ ] Build a transparent human-review workflow and audit-friendly decision rationale.
+- [ ] Add API, deployment guide and final release documentation.
 
 ## Data limitations and responsible use
 
