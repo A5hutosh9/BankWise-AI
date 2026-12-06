@@ -28,16 +28,17 @@ BankWise AI is an educational, portfolio-grade prototype for exploring credit-ri
 
 ## Current implementation
 
-- Home Credit multi-table feature engineering and applicant-level train/test enrichment, with join-coverage and schema reports generated locally.
-- Application-only and enriched Logistic Regression comparisons on a shared stratified validation split.
-- Sigmoid-calibrated model artifacts and probability-quality evaluation using ROC-AUC, Average Precision, Brier Score, Log Loss and calibration diagnostics.
+- Home Credit multi-table feature engineering and applicant-level train/test enrichment.
+- Application-only and enriched Logistic Regression baselines with probability calibration.
 - SHAP global feature-importance and local applicant explanation workflows.
-- Subgroup calibration and threshold-based fairness analysis across gender, education and age groups.
-- Gender-feature sensitivity and gender-excluded model-ablation audits.
+- Subgroup calibration, threshold fairness analysis, gender sensitivity, and gender-excluded model ablation.
 - Paired 2,000-replicate bootstrap comparison with empirical p-values, Holm correction and subgroup sample-count reporting.
-- Streamlit dashboard pages for overview, applicant assessment, model performance, fairness and calibration, and explainable AI.
+- A leakage-aware advanced benchmark workflow for Logistic Regression, Random Forest and Gradient Boosting. Candidate selection uses development-only stratified cross-validation; a separate validation partition selects an F2 threshold; a final holdout is evaluated once.
+- An affordability calculator for EMI, total interest, DTI and disposable income.
+- A transparent human-review-only policy layer. It never automatically approves or rejects an application.
+- Streamlit pages for applicant assessment, model evaluation, fairness monitoring, explainability, and affordability / human review.
 - Unit tests and GitHub Actions checks on Python 3.11 and 3.12.
-- Raw datasets, applicant-level outputs, trained model artifacts and generated reports are kept local and excluded from Git.
+- Raw datasets, enriched applicant-level rows, trained models, predictions and generated reports are kept local and excluded from Git.
 
 ## Repository structure
 
@@ -155,7 +156,11 @@ Monte Carlo stability. See
 [docs/BOOTSTRAP_AUDIT.md](docs/BOOTSTRAP_AUDIT.md) for the resampling design,
 interpretation and limitations. See the
 [Fairness Evaluation Report](docs/FAIRNESS_EVALUATION_REPORT.md) for the
-completed 2,000-replicate results and research conclusion.
+completed 2,000-replicate results and research conclusion. See
+[Affordability and Human Review](docs/AFFORDABILITY_AND_HUMAN_REVIEW.md) for
+the calculator and policy assumptions, and
+[Local Deployment](docs/LOCAL_DEPLOYMENT.md) for local setup and deployment
+readiness.
 
 ## Development roadmap
 
@@ -165,12 +170,13 @@ completed 2,000-replicate results and research conclusion.
 - [x] Add probability calibration and threshold-based evaluation.
 - [x] Add SHAP explainability and subgroup fairness evaluation.
 - [x] Add gender sensitivity, gender ablation and paired-bootstrap robustness analysis.
-- [x] Build the Streamlit research dashboard and automated tests.
-- [x] Document the dataset and final paired-bootstrap fairness evaluation.
-- [ ] Compare stronger model families using cross-validation and a clearly separated final test set.
-- [ ] Implement affordability calculations with clearly stated assumptions.
-- [ ] Build a transparent human-review workflow and audit-friendly decision rationale.
-- [ ] Add API, deployment guide and final release documentation.
+- [x] Add final paired-bootstrap fairness report and responsible-use documentation.
+- [x] Add a leakage-aware advanced model benchmark workflow and holdout evaluation script.
+- [x] Add affordability calculations and a human-review-only policy layer.
+- [x] Extend the Streamlit dashboard and add unit tests.
+- [ ] Run the advanced benchmark locally on the private enriched dataset and review final-test results.
+- [ ] Validate results on an external or temporally separate dataset.
+- [ ] Add authentication, monitoring, model-version controls and deployment security before any public hosting.
 
 ## Data limitations and responsible use
 
