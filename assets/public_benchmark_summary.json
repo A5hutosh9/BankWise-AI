@@ -1,0 +1,172 @@
+{
+  "project": "BankWise-AI",
+  "purpose": "Public aggregate summary for the portfolio dashboard; contains no applicant-level rows or predictions.",
+  "target": "Home Credit TARGET recorded payment-difficulty outcome; not loan approval.",
+  "selected_model": "logistic_regression",
+  "selected_by": "5-fold development CV mean Average Precision",
+  "split": {
+    "seed": 42,
+    "development_rows": 215257,
+    "validation_rows": 46127,
+    "final_test_rows": 46127,
+    "cv_rows": 100000,
+    "cv_folds": 5,
+    "feature_count": 390
+  },
+  "selected_threshold_from_validation": 0.08084849101048064,
+  "cv_leaderboard": [
+    {
+      "model": "logistic_regression",
+      "cv_folds": 5,
+      "cv_rows": 100000,
+      "roc_auc_mean": 0.762886,
+      "roc_auc_std": 0.003434,
+      "average_precision_mean": 0.238873,
+      "average_precision_std": 0.003831,
+      "uncalibrated_brier_score_mean": 0.194623
+    },
+    {
+      "model": "random_forest",
+      "cv_folds": 5,
+      "cv_rows": 100000,
+      "roc_auc_mean": 0.748592,
+      "roc_auc_std": 0.003436,
+      "average_precision_mean": 0.223786,
+      "average_precision_std": 0.004243,
+      "uncalibrated_brier_score_mean": 0.152441
+    },
+    {
+      "model": "gradient_boosting",
+      "cv_folds": 5,
+      "cv_rows": 100000,
+      "roc_auc_mean": 0.738346,
+      "roc_auc_std": 0.004045,
+      "average_precision_mean": 0.217956,
+      "average_precision_std": 0.00258,
+      "uncalibrated_brier_score_mean": 0.069493
+    }
+  ],
+  "final_test_metrics": {
+    "rows": 46127,
+    "event_rate": 0.08073362672621241,
+    "roc_auc": 0.7712342731662811,
+    "average_precision": 0.25352870578370185,
+    "brier_score": 0.06724823873275639,
+    "log_loss": 0.24281887528036247,
+    "mean_predicted_probability": 0.08067128604355193,
+    "calibration_gap_signed": -0.00006234068266047776,
+    "threshold": 0.08084849101048064,
+    "accuracy": 0.6997636958831054,
+    "balanced_accuracy": 0.7029577812181327,
+    "precision": 0.17103125609201378,
+    "recall": 0.706766917293233,
+    "f2_score": 0.43453855043751033,
+    "risk_flag_rate": 0.3336223903570577,
+    "true_positive": 2632,
+    "false_positive": 12757,
+    "true_negative": 29646,
+    "false_negative": 1092
+  },
+  "fairness_summary": [
+    {
+      "attribute": "CODE_GENDER",
+      "metric": "calibration_gap_abs",
+      "disparity_gap_max_minus_min": 0.000629,
+      "groups_included_min_200": 2,
+      "min_group_size": 200
+    },
+    {
+      "attribute": "CODE_GENDER",
+      "metric": "risk_flag_rate",
+      "disparity_gap_max_minus_min": 0.165513,
+      "groups_included_min_200": 2,
+      "min_group_size": 200,
+      "threshold": 0.080848491
+    },
+    {
+      "attribute": "CODE_GENDER",
+      "metric": "recall_tpr",
+      "disparity_gap_max_minus_min": 0.145236,
+      "groups_included_min_200": 2,
+      "min_group_size": 200,
+      "threshold": 0.080848491
+    },
+    {
+      "attribute": "CODE_GENDER",
+      "metric": "false_positive_rate",
+      "disparity_gap_max_minus_min": 0.153636,
+      "groups_included_min_200": 2,
+      "min_group_size": 200,
+      "threshold": 0.080848491
+    },
+    {
+      "attribute": "NAME_EDUCATION_TYPE",
+      "metric": "calibration_gap_abs",
+      "disparity_gap_max_minus_min": 0.007155,
+      "groups_included_min_200": 4,
+      "min_group_size": 200
+    },
+    {
+      "attribute": "NAME_EDUCATION_TYPE",
+      "metric": "risk_flag_rate",
+      "disparity_gap_max_minus_min": 0.289324,
+      "groups_included_min_200": 4,
+      "min_group_size": 200,
+      "threshold": 0.080848491
+    },
+    {
+      "attribute": "NAME_EDUCATION_TYPE",
+      "metric": "recall_tpr",
+      "disparity_gap_max_minus_min": 0.182242,
+      "groups_included_min_200": 4,
+      "min_group_size": 200,
+      "threshold": 0.080848491
+    },
+    {
+      "attribute": "NAME_EDUCATION_TYPE",
+      "metric": "false_positive_rate",
+      "disparity_gap_max_minus_min": 0.281099,
+      "groups_included_min_200": 4,
+      "min_group_size": 200,
+      "threshold": 0.080848491
+    },
+    {
+      "attribute": "AGE_GROUP",
+      "metric": "calibration_gap_abs",
+      "disparity_gap_max_minus_min": 0.017939,
+      "groups_included_min_200": 6,
+      "min_group_size": 200
+    },
+    {
+      "attribute": "AGE_GROUP",
+      "metric": "risk_flag_rate",
+      "disparity_gap_max_minus_min": 0.556553,
+      "groups_included_min_200": 6,
+      "min_group_size": 200,
+      "threshold": 0.080848491
+    },
+    {
+      "attribute": "AGE_GROUP",
+      "metric": "recall_tpr",
+      "disparity_gap_max_minus_min": 0.546667,
+      "groups_included_min_200": 6,
+      "min_group_size": 200,
+      "threshold": 0.080848491
+    },
+    {
+      "attribute": "AGE_GROUP",
+      "metric": "false_positive_rate",
+      "disparity_gap_max_minus_min": 0.534268,
+      "groups_included_min_200": 6,
+      "min_group_size": 200,
+      "threshold": 0.080848491
+    }
+  ],
+  "limitations": [
+    "Aggregate results are specific to the Home Credit dataset and fixed seed-42 split.",
+    "The final holdout is not external validation.",
+    "Cross-validation Brier scores are uncalibrated and not directly comparable as final probability quality.",
+    "Fairness gaps are descriptive diagnostics, not a fairness certification.",
+    "The model predicts recorded payment difficulty, not loan approval."
+  ]
+}
