@@ -6,6 +6,9 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from src.decision.affordability import calculate_loan_affordability
+from src.decision.policy import create_human_review_recommendation
+
 
 # ============================================================
 # BANKWISE-AI: STREAMLIT DASHBOARD
@@ -202,6 +205,7 @@ with st.sidebar:
             "Model Performance",
             "Fairness & Calibration",
             "Explainable AI",
+            "Affordability & Human Review",
         ],
     )
 
@@ -819,6 +823,53 @@ elif page == "Model Performance":
         "not approved lending decision cutoffs."
     )
 
+    st.divider()
+    st.markdown("### Advanced Model Benchmark")
+    st.write(
+        "The benchmark uses development-only cross-validation for candidate "
+        "selection, a separate validation partition for threshold selection, "
+        "and a final held-out test partition for one-time evaluation."
+    )
+    benchmark_leaderboard = load_report("benchmark_cv_leaderboard.csv")
+    if benchmark_leaderboard is not None:
+        st.markdown("#### Cross-validation leaderboard")
+        st.dataframe(
+            benchmark_leaderboard,
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info(
+            "Advanced benchmark not run yet. After syncing the repository, run "
+            "`python -m src.evaluation.model_benchmark` from the project root."
+        )
+
+    final_test_metrics_path = report_file("final_benchmark_metrics.json")
+    if final_test_metrics_path.exists():
+        import json
+        try:
+            final_results = json.loads(
+                final_test_metrics_path.read_text(encoding="utf-8")
+            )
+            st.markdown("#### One-time final test evaluation")
+            st.write(f"Selected model: **{final_results.get('selected_model', 'Not recorded')}**")
+            st.json(final_results.get("final_test_metrics", {}))
+            st.caption(
+                "Final test results are read-only after model selection. "
+                "Do not use this partition for further tuning."
+            )
+        except (OSError, ValueError) as error:
+            st.warning(f"Could not read final benchmark metrics: {error}")
+
+    final_fairness = load_report("final_benchmark_fairness_summary.csv")
+    if final_fairness is not None:
+        st.markdown("#### Final-test subgroup disparity summary")
+        st.dataframe(
+            final_fairness,
+            use_container_width=True,
+            hide_index=True,
+        )
+
 
 # ============================================================
 # PAGE 4: FAIRNESS AND CALIBRATION
@@ -1302,6 +1353,120 @@ elif page == "Explainable AI":
         "logistic decision score. They are not causal explanations "
         "or direct percentage-point contributions to calibrated "
         "ensemble probability."
+    )
+
+
+# ============================================================
+# PAGE 6: AFFORDABILITY & HUMAN REVIEW
+# ============================================================
+
+elif page == "Affordability & Human Review":
+
+    show_page_header(
+        "Affordability & Human Review",
+        "Transparent EMI and debt-to-income scenario analysis with review-only routing",
+    )
+
+    st.warning(
+        "This calculator uses illustrative assumptions. It does not approve, "
+        "reject or determine eligibility for a real loan."
+    )
+
+    with st.form("affordability_scenario_form"):
+        st.markdown("### Loan and income assumptions")
+        col1, col2 = st.columns(2)
+        with col1:
+            monthly_income = st.number_input(
+                "Monthly income (₹)", min_value=1.0, value=50000.0, step=1000.0
+            )
+            existing_monthly_debt = st.number_input(
+                "Existing monthly debt payments (₹)", min_value=0.0, value=5000.0, step=500.0
+            )
+            requested_loan_amount = st.number_input(
+                "Requested loan amount (₹)", min_value=0.0, value=300000.0, step=10000.0
+            )
+        with col2:
+            annual_interest_rate = st.number_input(
+                "Annual interest rate (%)", min_value=0.0, max_value=100.0,
+                value=10.0, step=0.25
+            )
+            tenure_months = st.number_input(
+                "Loan tenure (months)", min_value=1, max_value=600, value=60, step=1
+            )
+            max_dti_percent = st.slider(
+                "Illustrative maximum DTI (%)", min_value=10, max_value=80,
+                value=40, step=5
+            )
+
+        st.markdown("### Optional model context")
+        include_probability = st.checkbox(
+            "I have a calibrated payment-difficulty probability from a separate assessment",
+            value=False,
+        )
+        model_probability = None
+        if include_probability:
+            model_probability = st.number_input(
+                "Payment-difficulty probability (0 to 1)",
+                min_value=0.0, max_value=1.0, value=0.10, step=0.01,
+            )
+
+        submitted_scenario = st.form_submit_button(
+            "Calculate affordability and review priority",
+            use_container_width=True,
+        )
+
+    if submitted_scenario:
+        try:
+            affordability = calculate_loan_affordability(
+                monthly_income=float(monthly_income),
+                existing_monthly_debt=float(existing_monthly_debt),
+                requested_loan_amount=float(requested_loan_amount),
+                annual_interest_rate_percent=float(annual_interest_rate),
+                tenure_months=int(tenure_months),
+                max_dti_ratio=float(max_dti_percent) / 100.0,
+            )
+            recommendation = create_human_review_recommendation(
+                payment_difficulty_probability=(
+                    float(model_probability) if model_probability is not None else None
+                ),
+                dti_ratio=affordability["dti_ratio"],
+                disposable_monthly_income=affordability["disposable_monthly_income"],
+                max_dti_ratio=float(max_dti_percent) / 100.0,
+            )
+
+            st.divider()
+            st.markdown("### Affordability calculation")
+            col1, col2, col3 = st.columns(3)
+            col1.metric("Estimated monthly EMI", f"₹{affordability['monthly_emi']:,.2f}")
+            col2.metric("Debt-to-income ratio", f"{affordability['dti_percent']:.1f}%")
+            col3.metric(
+                "Disposable monthly income",
+                f"₹{affordability['disposable_monthly_income']:,.2f}",
+            )
+            col4, col5 = st.columns(2)
+            col4.metric("Total repayment", f"₹{affordability['total_repayment']:,.2f}")
+            col5.metric("Total interest", f"₹{affordability['total_interest']:,.2f}")
+
+            st.markdown("### Human-review routing")
+            st.subheader(recommendation["action"])
+            st.write(f"Review priority: **{recommendation['priority']}**")
+            for reason in recommendation["reasons"]:
+                st.write(f"- {reason}")
+            st.info(
+                "The policy layer always routes to a human reviewer. It never "
+                "produces automatic approval or rejection. Default thresholds "
+                "are illustrative and must not be treated as lender standards."
+            )
+            with st.expander("Calculation assumptions and detailed values"):
+                st.json(affordability)
+                st.json(recommendation)
+        except (ValueError, TypeError) as error:
+            st.error(f"Unable to calculate this scenario: {error}")
+
+    st.caption(
+        "EMI excludes fees and insurance. DTI is based only on the income and "
+        "debt values entered above; living expenses, income stability and other "
+        "obligations are not modelled. A low risk estimate does not imply approval."
     )
 
 
