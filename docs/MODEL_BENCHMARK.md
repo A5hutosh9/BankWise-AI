@@ -26,7 +26,9 @@ All candidates use training-fold-fitted imputation and one-hot encoding:
 - Random Forest: class-weighted ensemble of bounded-depth trees.
 - Gradient Boosting: shallow boosted trees with subsampling.
 
-Candidate configurations are fixed in the script. The benchmark is not an exhaustive hyperparameter search. Average Precision is the primary ranking metric because the recorded positive outcome is relatively uncommon; ROC-AUC and Brier Score are secondary diagnostics.
+Candidate configurations are fixed in the script. The benchmark is not an exhaustive hyperparameter search. Average Precision is the primary ranking metric because the recorded positive outcome is relatively uncommon; ROC-AUC is a secondary ranking diagnostic. The CV Brier score is calculated on raw, uncalibrated candidate probabilities (including class-weighted scores), so it must not be interpreted as a comparison of final calibrated probability quality. The selected candidate is calibrated separately before validation threshold selection and final-test evaluation.
+
+The Logistic Regression SAGA solver uses max_iter=1600 to reduce premature termination. Check the terminal output for convergence warnings; if they remain, do not treat the candidate ranking as final without further solver investigation.
 
 For runtime control, the default five-fold CV uses a stratified sample of up to 100,000 development rows. Set --cv-sample-rows 0 to use all development rows, with higher memory and runtime requirements. After selecting a candidate, the script trains the calibrated selected pipeline on the full development partition.
 
@@ -41,7 +43,7 @@ This threshold is an experimental operating point, not an approved lending cutof
 The final test report includes:
 
 - ROC-AUC and Average Precision.
-- Brier Score and Log Loss.
+- Brier Score and Log Loss for the calibrated selected model.
 - Mean predicted probability and calibration gap.
 - Accuracy, balanced accuracy, precision, recall, F2 and risk-flag rate at the selected threshold.
 - Confusion-matrix counts.
