@@ -117,6 +117,35 @@ The default 0.50 classification threshold is for baseline evaluation only. The p
 pytest -q
 ```
 
+## Fairness and uncertainty audit
+
+The evaluation workflow includes subgroup performance analysis, gender-feature
+sensitivity testing, a gender-feature ablation experiment, and paired bootstrap
+confidence intervals. These are research diagnostics rather than fairness
+certifications.
+
+After the enriched data, calibrated model and validation prediction files have
+been generated locally, run these commands from the repository root:
+
+```powershell
+python -m src.evaluation.gender_sensitivity_audit
+python -m src.evaluation.gender_ablation_audit
+python -m src.evaluation.bootstrap_fairness_audit
+```
+
+The bootstrap audit reuses the saved validation split, original calibrated
+validation predictions and locally saved gender-excluded model. It does not
+retrain either model. It generates:
+
+- reports/bootstrap_model_performance_ci.csv
+- reports/bootstrap_subgroup_disparity_ci.csv
+- reports/bootstrap_audit_metadata.json
+
+The default is 500 paired bootstrap replicates. Use
+`--n-bootstrap 1000` for a larger exploratory run. See
+[docs/BOOTSTRAP_AUDIT.md](docs/BOOTSTRAP_AUDIT.md) for the resampling design,
+interpretation and limitations.
+
 ## Development roadmap
 
 - [x] Select and document a public credit-risk dataset.
