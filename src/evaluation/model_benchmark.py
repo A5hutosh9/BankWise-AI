@@ -313,8 +313,15 @@ def main() -> None:
     )
     parser.add_argument("--calibration-folds", type=int, default=3)
     parser.add_argument("--seed", type=int, default=RANDOM_STATE)
+    parser.add_argument(
+        "--force-final-test",
+        action="store_true",
+        help="Overwrite prior final-test outputs; use only for exploratory reruns, not for preserving an untouched holdout.",
+    )
     args = parser.parse_args()
 
+    if args.cv_sample_rows < 0:
+        raise ValueError("--cv-sample-rows must be zero (all development rows) or a positive integer.")
     if not args.input.is_file():
         raise FileNotFoundError(
             f"Enriched data not found: {args.input}. Run the local feature-engineering pipeline first."
@@ -324,6 +331,14 @@ def main() -> None:
 
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    previous_final_result = REPORT_DIR / "final_benchmark_metrics.json"
+    if previous_final_result.exists() and not args.force_final_test:
+        raise FileExistsError(
+            "Final benchmark results already exist. The final holdout should not be "
+            "reused for repeated model selection. Preserve the existing report, or "
+            "rerun exploratory work with --force-final-test and a new independent "
+            "holdout before making a new final performance claim."
+        )
     print("Loading enriched application data...")
     data = pd.read_csv(args.input, low_memory=False)
     required = {ID_COLUMN, TARGET_COLUMN}
