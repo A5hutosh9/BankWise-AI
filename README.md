@@ -51,6 +51,8 @@ BankWise AI is an educational, portfolio-grade prototype for exploring credit-ri
 ```text
 BankWise-AI/
 ├── app.py
+├── assets/
+│   └── public_benchmark_summary.json  # Aggregate metrics only; safe for demo
 ├── data/                    # Raw and enriched data stay local
 ├── docs/
 │   ├── ARCHITECTURE.md
