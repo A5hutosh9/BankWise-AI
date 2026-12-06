@@ -879,6 +879,62 @@ elif page == "Fairness & Calibration":
 
     st.divider()
 
+    st.markdown("### Gender-Excluded Model Ablation")
+
+    st.write(
+        "Compares the existing enriched calibrated model with an "
+        "otherwise equivalent model retrained without CODE_GENDER. "
+        "Both are evaluated on the same held-out validation applicants. "
+        "Removing one feature does not guarantee fairness because other "
+        "features may act as proxies."
+    )
+
+    ablation_comparison = load_report(
+        "gender_ablation_model_comparison.csv"
+    )
+    ablation_disparity = load_report(
+        "gender_ablation_disparity_summary.csv"
+    )
+    ablation_subgroups = load_report(
+        "gender_ablation_subgroup_metrics.csv"
+    )
+
+    if ablation_comparison is not None:
+        st.markdown("#### Predictive performance")
+        st.dataframe(
+            ablation_comparison,
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info(
+            "Ablation results are not available yet. Run "
+            "`python -m src.evaluation.gender_ablation_audit` "
+            "from the project root, then refresh this page."
+        )
+
+    if ablation_disparity is not None:
+        st.markdown("#### Between-group disparity ranges")
+        st.caption(
+            "Each gap is the maximum minus minimum subgroup metric. "
+            "These are descriptive comparisons, not fairness pass/fail tests."
+        )
+        st.dataframe(
+            ablation_disparity,
+            use_container_width=True,
+            hide_index=True,
+        )
+
+    if ablation_subgroups is not None:
+        with st.expander("View detailed subgroup results"):
+            st.dataframe(
+                ablation_subgroups,
+                use_container_width=True,
+                hide_index=True,
+            )
+
+    st.divider()
+
     if calibration_data is not None:
 
         st.markdown("### Subgroup Calibration")
