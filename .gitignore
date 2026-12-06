@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# BankWise AI local datasets and generated artifacts
+data/raw/*
+!data/raw/README.md
+data/processed/
+models/
+reports/
+*.joblib
+*.pkl
