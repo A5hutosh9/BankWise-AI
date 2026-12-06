@@ -66,8 +66,8 @@ def parse_args():
     parser.add_argument(
         "--n-bootstrap",
         type=int,
-        default=500,
-        help="Number of paired bootstrap replicates (default: 500).",
+        default=2000,
+        help="Number of paired bootstrap replicates (default: 2000).",
     )
     parser.add_argument(
         "--seed",
@@ -186,6 +186,48 @@ def load_validation_data():
     return y_validation, with_gender, without_gender, groups
 
 
+def centered_bootstrap_pvalue(bootstrap_estimates, observed_estimate):
+    """Approximate a two-sided bootstrap p-value from centered paired errors.
+
+    The bootstrap estimates are centered by subtracting the observed estimate
+    to approximate the null distribution of estimation error. This is an
+    empirical bootstrap test, not an exact randomization test.
+    """
+    estimates = np.asarray(bootstrap_estimates, dtype=float)
+    estimates = estimates[np.isfinite(estimates)]
+    if len(estimates) == 0:
+        return np.nan
+
+    centered_errors = estimates - float(observed_estimate)
+    exceedances = np.sum(
+        np.abs(centered_errors) >= abs(float(observed_estimate))
+    )
+    return float((exceedances + 1) / (len(centered_errors) + 1))
+
+
+def holm_adjust(p_values):
+    """Return Holm-Bonferroni adjusted p-values in the original order."""
+    values = np.asarray(p_values, dtype=float)
+    adjusted = np.full(values.shape, np.nan, dtype=float)
+    valid = np.flatnonzero(np.isfinite(values))
+    if len(valid) == 0:
+        return adjusted
+
+    order = valid[np.argsort(values[valid])]
+    count = len(order)
+    running_max = 0.0
+
+    for rank, original_index in enumerate(order):
+        candidate = min(
+            1.0,
+            (count - rank) * float(values[original_index]),
+        )
+        running_max = max(running_max, candidate)
+        adjusted[original_index] = running_max
+
+    return adjusted
+
+
 def calculate_overall_metrics(y, probabilities):
     y = np.asarray(y, dtype=int)
     probabilities = np.asarray(probabilities, dtype=float)
@@ -257,11 +299,19 @@ def bootstrap_overall(
             "ci_lower_95": float(lower),
             "ci_upper_95": float(upper),
             "ci_excludes_zero": bool(lower > 0 or upper < 0),
+            "bootstrap_p_value": centered_bootstrap_pvalue(values, difference),
             "bootstrap_replicates": n_bootstrap,
             "bootstrap_method": "paired outcome-stratified percentile",
         })
 
-    return pd.DataFrame(rows)
+    results = pd.DataFrame(rows)
+    results["holm_adjusted_p_value"] = holm_adjust(
+        results["bootstrap_p_value"].to_numpy()
+    )
+    results["holm_significant_0_05"] = (
+        results["holm_adjusted_p_value"] < 0.05
+    )
+    return results
 
 
 def subgroup_metric_values(y, probabilities, threshold):
@@ -364,8 +414,14 @@ def build_attribute_bootstrap_plan(attribute_values, y):
             name for name, size in group_sizes.items()
             if size < MIN_GROUP_SIZE
         ),
-        "all_group_sizes": {
-            str(name): int(size) for name, size in group_sizes.items()
+        "group_sample_counts": {
+            str(name): {
+                "applicants": int(np.sum(series.to_numpy() == name)),
+                "positive_cases": int(np.sum((series.to_numpy() == name) & (y == 1))),
+                "negative_cases": int(np.sum((series.to_numpy() == name) & (y == 0))),
+                "included_in_primary_gap": bool(name in eligible_names),
+            }
+            for name in group_sizes.index
         },
     }
     return plan
@@ -396,15 +452,6 @@ def bootstrap_subgroup_disparities(
         plan = build_attribute_bootstrap_plan(groups[attribute].to_numpy(), y)
         group_codes = plan["group_codes"]
         eligible_codes = plan["eligible_group_codes"]
-
-        group_details = []
-        for group_name in plan["group_names"]:
-            code = plan["group_names"].index(group_name)
-            group_indices = np.flatnonzero(group_codes == code)
-            group_details.append({
-                "name": group_name,
-                "applicants": int(len(group_indices)),
-            })
 
         def point_gap(probabilities, metric, threshold):
             values = []
@@ -474,6 +521,7 @@ def bootstrap_subgroup_disparities(
                 "ci_lower_95": float(lower),
                 "ci_upper_95": float(upper),
                 "ci_excludes_zero": bool(lower > 0 or upper < 0),
+                "bootstrap_p_value": centered_bootstrap_pvalue(values, difference),
                 "direction": (
                     "Gap smaller without gender"
                     if difference < 0 else
@@ -485,7 +533,7 @@ def bootstrap_subgroup_disparities(
                 "groups_excluded_below_200": len(plan["excluded_groups"]),
                 "included_group_names": "; ".join(plan["group_names"]),
                 "excluded_group_names": "; ".join(plan["excluded_groups"]),
-                "group_sizes": json.dumps(plan["all_group_sizes"], sort_keys=True),
+                "group_sample_counts": json.dumps(plan["group_sample_counts"], sort_keys=True),
                 "bootstrap_replicates": len(values),
                 "bootstrap_method": (
                     "paired subgroup x target-stratified percentile; "
@@ -498,7 +546,14 @@ def bootstrap_subgroup_disparities(
             f"excluded {len(plan['excluded_groups'])} small groups."
         )
 
-    return pd.DataFrame(rows)
+    results = pd.DataFrame(rows)
+    results["holm_adjusted_p_value"] = holm_adjust(
+        results["bootstrap_p_value"].to_numpy()
+    )
+    results["holm_significant_0_05"] = (
+        results["holm_adjusted_p_value"] < 0.05
+    )
+    return results
 
 
 def main():
@@ -549,9 +604,11 @@ def main():
         "observed_event_rate": float(y.mean()),
         "validation_split": "stratified 80/20, random_state=42",
         "bootstrap_replicates": int(args.n_bootstrap),
+        "multiple_comparison_correction": "Holm-Bonferroni; overall and subgroup result families corrected separately",
         "bootstrap_seed": int(args.seed),
         "confidence_level": CONFIDENCE_LEVEL,
-        "interval_method": "paired percentile bootstrap",
+        "interval_method": "paired percentile bootstrap; nominal unadjusted 95% intervals",
+        "p_value_method": "two-sided empirical p-value from centered paired-bootstrap errors; approximate",
         "overall_resampling": "stratified by target label",
         "subgroup_resampling": (
             "stratified within each subgroup x target cell; "
@@ -565,6 +622,9 @@ def main():
             "They do not establish causality, legal compliance, or fairness in a different population.",
             "A confidence interval containing zero means the observed difference is not clearly distinguished from zero by this bootstrap analysis.",
             "The subgroup gap is max(group metric) minus min(group metric) among groups meeting the minimum group size.",
+            "Holm-adjusted p-values are corrected separately for the five overall metrics and the complete subgroup metric family.",
+            "Confidence intervals are nominal 95% percentile intervals and are not simultaneous multiplicity-adjusted intervals.",
+            "Subgroup outputs include applicant, positive-case and negative-case counts for included and excluded groups.",
         ],
         "runtime_seconds": round(time.time() - start, 2),
     }
@@ -573,9 +633,9 @@ def main():
         encoding="utf-8",
     )
 
-    print("\nOVERALL PERFORMANCE DIFFERENCES (WITHOUT GENDER - WITH GENDER)")
+    print("\nOVERALL PERFORMANCE DIFFERENCES (WITHOUT GENDER - WITH GENDER; HOLM-ADJUSTED)")
     print(performance.to_string(index=False))
-    print("\nSUBGROUP DISPARITY DIFFERENCES (WITHOUT GENDER - WITH GENDER)")
+    print("\nSUBGROUP DISPARITY DIFFERENCES (WITHOUT GENDER - WITH GENDER; HOLM-ADJUSTED)")
     print(subgroup.to_string(index=False))
 
     print("\nSaved reports:")
