@@ -28,6 +28,10 @@ BankWise AI is an educational, portfolio-grade prototype for exploring credit-ri
 
 ## Current implementation
 
+- A self-contained **Portfolio Demo** page with fictional applicant profiles, editable affordability assumptions, an adverse what-if stress test and downloadable synthetic scenario report. It runs without the private dataset or trained model and clearly does not claim to make ML predictions.
+- A single active-model resolver: local applicant inference prefers the advanced benchmark artifact, falls back to the earlier baseline only when necessary, aligns applicant features to benchmark metadata and labels which model is active.
+- A model card and explicit separation between current advanced-benchmark diagnostics and earlier baseline fairness experiments.
+
 - Home Credit multi-table feature engineering and applicant-level train/test enrichment.
 - Application-only and enriched Logistic Regression baselines with probability calibration.
 - SHAP global feature-importance and local applicant explanation workflows.
@@ -176,7 +180,7 @@ readiness.
 - [x] Add a leakage-aware advanced model benchmark workflow and holdout evaluation script.
 - [x] Add affordability calculations and a human-review-only policy layer.
 - [x] Extend the Streamlit dashboard and add unit tests.
-- [ ] Run the advanced benchmark locally on the private enriched dataset and review final-test results.
+- [x] Run the advanced benchmark locally on the private enriched dataset and review final-test results.
 - [ ] Validate results on an external or temporally separate dataset.
 - [ ] Add authentication, monitoring, model-version controls and deployment security before any public hosting.
 
