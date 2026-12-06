@@ -141,8 +141,13 @@ retrain either model. It generates:
 - reports/bootstrap_subgroup_disparity_ci.csv
 - reports/bootstrap_audit_metadata.json
 
-The default is 500 paired bootstrap replicates. Use
-`--n-bootstrap 1000` for a larger exploratory run. See
+The default is 2,000 paired bootstrap replicates. The audit also calculates
+empirical bootstrap p-values and applies Holm-Bonferroni correction separately
+to the overall-metric family and the subgroup-disparity family. It exports
+subgroup applicant, positive-case and negative-case counts. The displayed
+95% percentile intervals remain nominal and unadjusted for multiple testing.
+Use `--n-bootstrap 500` for a quicker check or a larger value for greater
+Monte Carlo stability. See
 [docs/BOOTSTRAP_AUDIT.md](docs/BOOTSTRAP_AUDIT.md) for the resampling design,
 interpretation and limitations.
 
