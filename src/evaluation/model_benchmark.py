@@ -129,11 +129,10 @@ def build_candidates(X: pd.DataFrame) -> dict[str, Pipeline]:
             LogisticRegression(
                 C=0.3,
                 solver="saga",
-                max_iter=400,
+                max_iter=1600,
                 tol=1e-3,
                 class_weight="balanced",
                 random_state=RANDOM_STATE,
-                n_jobs=1,
             ),
         ),
         (
@@ -404,7 +403,7 @@ def main() -> None:
             "roc_auc_std": float(np.std(scores["test_roc_auc"], ddof=1)),
             "average_precision_mean": float(np.mean(scores["test_average_precision"])),
             "average_precision_std": float(np.std(scores["test_average_precision"], ddof=1)),
-            "brier_score_mean": float(-np.mean(scores["test_neg_brier"])),
+            "uncalibrated_brier_score_mean": float(-np.mean(scores["test_neg_brier"])),
             "fit_seconds": float(time.time() - started),
         }
         leaderboard.append(row)
