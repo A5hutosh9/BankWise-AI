@@ -1,5 +1,6 @@
 
 from pathlib import Path
+import json
 
 import joblib
 import numpy as np
@@ -8,6 +9,8 @@ import streamlit as st
 
 from src.decision.affordability import calculate_loan_affordability
 from src.decision.policy import create_human_review_recommendation
+from src.demo.scenarios import DEMO_PROFILES, run_demo_scenario
+from src.inference.model_registry import align_features, read_model_metadata, resolve_active_model
 
 
 # ============================================================
@@ -24,9 +27,9 @@ TEST_DATA_FILE = (
     DATA_DIR / "application_test_enriched.csv"
 )
 
-CALIBRATED_MODEL_FILE = (
-    MODEL_DIR / "enriched_logistic_calibrated.joblib"
-)
+BENCHMARK_MODEL_FILE = MODEL_DIR / "final_benchmark_calibrated.joblib"
+LEGACY_MODEL_FILE = MODEL_DIR / "enriched_logistic_calibrated.joblib"
+ACTIVE_MODEL_INFO = resolve_active_model(ROOT)
 
 
 # ============================================================
@@ -112,6 +115,18 @@ def load_report(filename):
         return None
 
 
+def load_json_report(filename):
+    path = report_file(filename)
+    if not path.exists():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        return payload if isinstance(payload, dict) else None
+    except (OSError, json.JSONDecodeError) as error:
+        st.warning(f"Could not read {filename}: {error}")
+        return None
+
+
 def show_missing_report(filename):
 
     st.info(
@@ -140,14 +155,11 @@ def show_page_header(title, description):
 # ============================================================
 
 @st.cache_resource
-def load_model():
-
-    if not CALIBRATED_MODEL_FILE.exists():
-        raise FileNotFoundError(
-            f"Model not found: {CALIBRATED_MODEL_FILE}"
-        )
-
-    return joblib.load(CALIBRATED_MODEL_FILE)
+def load_model(model_path: str):
+    path = Path(model_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Model not found: {path}")
+    return joblib.load(path)
 
 
 @st.cache_resource
@@ -201,6 +213,7 @@ with st.sidebar:
         "NAVIGATION",
         [
             "Overview",
+            "Portfolio Demo",
             "Applicant Assessment",
             "Model Performance",
             "Fairness & Calibration",
@@ -219,7 +232,12 @@ with st.sidebar:
 
     st.caption("Advanced candidates: Logistic, Random Forest, Gradient Boosting")
 
-    st.caption("Benchmark split: 70/15/15 (after local run)")
+    st.caption("Benchmark split: 70/15/15")
+
+    if ACTIVE_MODEL_INFO is None:
+        st.caption("Local inference model: not installed")
+    else:
+        st.caption(f"Active inference model: {ACTIVE_MODEL_INFO.label}")
 
     st.divider()
 
@@ -245,52 +263,53 @@ if page == "Overview":
         """
     )
 
-    comparison = load_report(
-        "calibrated_model_comparison.csv"
+    benchmark_results = load_json_report("final_benchmark_metrics.json")
+    final_metrics = (
+        benchmark_results.get("final_test_metrics", {})
+        if benchmark_results else {}
     )
 
-    model_comparison = load_report(
-        "model_comparison.csv"
-    )
-
-    if comparison is not None:
-
-        enriched = comparison[
-            (comparison["model"] == "enriched_logistic")
-            &
-            (comparison["probability_type"] == "calibrated")
-        ]
-
-        if not enriched.empty:
-
-            metrics = enriched.iloc[0]
-
-            col1, col2, col3, col4 = st.columns(4)
-
-            col1.metric(
-                "ROC-AUC",
-                f"{metrics['roc_auc']:.4f}",
-            )
-
-            col2.metric(
-                "Average Precision",
-                f"{metrics['average_precision']:.4f}",
-            )
-
-            col3.metric(
-                "Brier Score",
-                f"{metrics['brier_score']:.4f}",
-            )
-
-            col4.metric(
-                "Log Loss",
-                f"{metrics['log_loss']:.4f}",
-            )
-
-    else:
-        st.warning(
-            "Run model calibration before viewing model metrics."
+    if final_metrics:
+        st.markdown("### Latest benchmark · final holdout")
+        st.caption(
+            f"Selected model: {benchmark_results.get('selected_model', 'Not recorded')} "
+            "· Metrics below belong to the advanced benchmark final-test partition."
         )
+        col1, col2, col3, col4 = st.columns(4)
+        col1.metric("ROC-AUC", f"{final_metrics.get('roc_auc', float('nan')):.4f}")
+        col2.metric("Average Precision", f"{final_metrics.get('average_precision', float('nan')):.4f}")
+        col3.metric("Brier Score", f"{final_metrics.get('brier_score', float('nan')):.5f}")
+        col4.metric("Log Loss", f"{final_metrics.get('log_loss', float('nan')):.5f}")
+        if ACTIVE_MODEL_INFO is None:
+            st.warning(
+                "The final benchmark report is available, but its local model artifact "
+                "is not installed. Local applicant inference is unavailable; the "
+                "Portfolio Demo remains available."
+            )
+        elif ACTIVE_MODEL_INFO.source != "final_benchmark":
+            st.warning(
+                "The local inference artifact is the earlier baseline, not the "
+                "advanced benchmark model shown above."
+            )
+    else:
+        comparison = load_report("calibrated_model_comparison.csv")
+        if comparison is not None:
+            st.warning("Advanced benchmark metrics are unavailable. Showing the earlier enriched baseline results.")
+            enriched = comparison[
+                (comparison["model"] == "enriched_logistic")
+                & (comparison["probability_type"] == "calibrated")
+            ]
+            if not enriched.empty:
+                metrics = enriched.iloc[0]
+                col1, col2, col3, col4 = st.columns(4)
+                col1.metric("Baseline ROC-AUC", f"{metrics['roc_auc']:.4f}")
+                col2.metric("Baseline Average Precision", f"{metrics['average_precision']:.4f}")
+                col3.metric("Baseline Brier Score", f"{metrics['brier_score']:.5f}")
+                col4.metric("Baseline Log Loss", f"{metrics['log_loss']:.5f}")
+        else:
+            st.info("Run the local benchmark to populate model evaluation metrics.")
+
+    model_comparison = load_report("model_comparison.csv")
 
     st.markdown("### Platform Capabilities")
 
@@ -385,9 +404,17 @@ elif page == "Applicant Assessment":
     )
 
     st.info(
-        "This demonstration uses existing applicants from the "
-        "Home Credit test dataset. It does not approve or reject loans."
+        "This local workflow uses the enriched Home Credit test dataset and "
+        "the active local model artifact. It does not approve or reject loans."
     )
+    if ACTIVE_MODEL_INFO is None:
+        st.warning(
+            "No local inference model is installed. Use Portfolio Demo for a "
+            "self-contained synthetic walkthrough, or install the local model "
+            "artifact and enriched applicant file for real model inference."
+        )
+    else:
+        st.caption(f"Active inference artifact: {ACTIVE_MODEL_INFO.label}")
 
     # Keep the selected applicant and SHAP output across Streamlit reruns.
     if "selected_applicant_id" not in st.session_state:
@@ -431,10 +458,17 @@ elif page == "Applicant Assessment":
                 with st.spinner(
                     "Scoring the test applicants and finding matches..."
                 ):
-                    candidate_model = load_model()
+                    if ACTIVE_MODEL_INFO is None:
+                        raise FileNotFoundError(
+                            "No local model artifact is installed. Use Portfolio Demo."
+                        )
+                    candidate_model = load_model(str(ACTIVE_MODEL_INFO.path))
                     candidate_applicants = load_test_applicants()
+                    candidate_model_inputs = align_features(
+                        candidate_applicants, ACTIVE_MODEL_INFO
+                    )
                     candidate_probabilities = candidate_model.predict_proba(
-                        candidate_applicants
+                        candidate_model_inputs
                     )[:, 1]
 
                     candidate_table = pd.DataFrame(
@@ -546,7 +580,11 @@ elif page == "Applicant Assessment":
     else:
         try:
             with st.spinner("Loading applicant and calibrated model..."):
-                model = load_model()
+                if ACTIVE_MODEL_INFO is None:
+                    raise FileNotFoundError(
+                        "No local model artifact is installed. Use Portfolio Demo."
+                    )
+                model = load_model(str(ACTIVE_MODEL_INFO.path))
                 applicants = load_test_applicants()
 
             if applicant_id not in applicants.index:
@@ -557,11 +595,15 @@ elif page == "Applicant Assessment":
                 st.session_state.selected_applicant_id = None
                 st.session_state.live_shap_result = None
             else:
-                applicant = applicants.loc[[applicant_id]]
+                applicant_raw = applicants.loc[[applicant_id]]
+                applicant = align_features(applicant_raw, ACTIVE_MODEL_INFO)
 
-                if applicant.shape[1] != 390:
+                expected_features = read_model_metadata(ACTIVE_MODEL_INFO).get(
+                    "feature_count", applicant.shape[1]
+                )
+                if applicant.shape[1] != expected_features:
                     st.error(
-                        f"Feature mismatch: expected 390, "
+                        f"Feature mismatch: expected {expected_features}, "
                         f"received {applicant.shape[1]}."
                     )
                 else:
@@ -621,8 +663,7 @@ elif page == "Applicant Assessment":
                     ):
                         try:
                             with st.spinner(
-                                "Calculating SHAP contributions across "
-                                "the five underlying models..."
+                                "Calculating SHAP contributions for the active calibrated model..."
                             ):
                                 from src.evaluation.live_shap import explain_applicant
 
@@ -703,172 +744,115 @@ elif page == "Model Performance":
 
     show_page_header(
         "Model Performance",
-        "Compare predictive performance before and after calibration",
+        "Latest benchmark results, model selection and threshold behaviour",
     )
 
-    raw_comparison = load_report(
-        "model_comparison.csv"
-    )
+    final_results = load_json_report("final_benchmark_metrics.json")
+    leaderboard = load_report("benchmark_cv_leaderboard.csv")
 
-    calibrated_comparison = load_report(
-        "calibrated_model_comparison.csv"
-    )
-
-    if raw_comparison is not None:
-
-        st.markdown("### Application-only vs Enriched Models")
-
-        st.dataframe(
-            raw_comparison,
-            use_container_width=True,
-            hide_index=True,
+    if final_results and final_results.get("final_test_metrics"):
+        metrics = final_results["final_test_metrics"]
+        st.markdown("### Selected model · final holdout")
+        st.write(f"**{final_results.get('selected_model', 'Not recorded')}**")
+        st.caption(
+            "Candidate selection used development-only 5-fold cross-validation. "
+            "The F2 threshold was selected on validation data. The final test "
+            "partition is for reporting, not further tuning."
         )
+        col1, col2, col3, col4 = st.columns(4)
+        col1.metric("ROC-AUC", f"{metrics.get('roc_auc', float('nan')):.4f}")
+        col2.metric("Average Precision", f"{metrics.get('average_precision', float('nan')):.4f}")
+        col3.metric("Brier Score", f"{metrics.get('brier_score', float('nan')):.5f}")
+        col4.metric("Log Loss", f"{metrics.get('log_loss', float('nan')):.5f}")
 
-    else:
+        operational = [
+            ("Selected threshold", f"{metrics.get('threshold', float('nan')):.4f}"),
+            ("Precision", f"{metrics.get('precision', float('nan')):.2%}"),
+            ("Recall", f"{metrics.get('recall', float('nan')):.2%}"),
+            ("Risk-flag rate", f"{metrics.get('risk_flag_rate', float('nan')):.2%}"),
+        ]
+        cols = st.columns(4)
+        for column, (label, value) in zip(cols, operational):
+            column.metric(label, value)
 
-        show_missing_report("model_comparison.csv")
-
-    st.divider()
-
-    if calibrated_comparison is not None:
-
-        st.markdown("### Probability Calibration Results")
-
-        st.dataframe(
-            calibrated_comparison,
-            use_container_width=True,
-            hide_index=True,
-        )
-
-        chart_data = calibrated_comparison[
-            [
-                "model",
-                "probability_type",
-                "brier_score",
-            ]
-        ].copy()
-
-        chart_data["model_type"] = (
-            chart_data["model"]
-            + " - "
-            + chart_data["probability_type"]
-        )
-
-        st.markdown("#### Brier Score Comparison")
-
-        st.bar_chart(
-            chart_data.set_index("model_type")[
-                "brier_score"
-            ]
-        )
-
-    else:
-
-        show_missing_report(
-            "calibrated_model_comparison.csv"
-        )
-
-    st.divider()
-
-    st.markdown("### Threshold Sensitivity")
-
-    threshold_data = load_report(
-        "calibrated_threshold_comparison.csv"
-    )
-
-    if threshold_data is not None:
-
-        metric = st.selectbox(
-            "Choose evaluation metric",
-            [
-                "f1_score",
-                "precision",
-                "recall",
-                "balanced_accuracy",
-                "false_positive_rate",
-                "risk_flag_rate",
-            ],
-        )
-
-        if metric in threshold_data.columns:
-
-            chart_data = threshold_data.pivot(
-                index="threshold",
-                columns="model",
-                values=metric,
+        with st.expander("Final-test confusion matrix counts"):
+            cm = pd.DataFrame(
+                [
+                    {"Outcome": "Actual payment difficulty", "Count": metrics.get("true_positive", 0) + metrics.get("false_negative", 0)},
+                    {"Outcome": "True positives", "Count": metrics.get("true_positive", 0)},
+                    {"Outcome": "False positives", "Count": metrics.get("false_positive", 0)},
+                    {"Outcome": "True negatives", "Count": metrics.get("true_negative", 0)},
+                    {"Outcome": "False negatives", "Count": metrics.get("false_negative", 0)},
+                ]
             )
-
-            st.line_chart(chart_data)
-
-            st.dataframe(
-                threshold_data[
-                    [
-                        "model",
-                        "threshold",
-                        metric,
-                    ]
-                ],
-                use_container_width=True,
-                hide_index=True,
-            )
-
-    else:
-
-        show_missing_report(
-            "calibrated_threshold_comparison.csv"
-        )
-
-    st.caption(
-        "Thresholds are experimental analysis settings, "
-        "not approved lending decision cutoffs."
-    )
-
-    st.divider()
-    st.markdown("### Advanced Model Benchmark")
-    st.write(
-        "The benchmark uses development-only cross-validation for candidate "
-        "selection, a separate validation partition for threshold selection, "
-        "and a final held-out test partition for one-time evaluation."
-    )
-    benchmark_leaderboard = load_report("benchmark_cv_leaderboard.csv")
-    if benchmark_leaderboard is not None:
-        st.markdown("#### Cross-validation leaderboard")
-        st.dataframe(
-            benchmark_leaderboard,
-            use_container_width=True,
-            hide_index=True,
+            st.dataframe(cm, use_container_width=True, hide_index=True)
+        st.warning(
+            "The selected threshold is an F2-oriented research operating point, "
+            "not a bank approval or rejection cutoff. Its precision and false-positive "
+            "count must be considered before interpreting risk flags."
         )
     else:
         st.info(
-            "Advanced benchmark not run yet. After syncing the repository, run "
-            "`python -m src.evaluation.model_benchmark` from the project root."
+            "The advanced benchmark report is not available. Run the local "
+            "benchmark and refresh this page."
         )
 
-    final_test_metrics_path = report_file("final_benchmark_metrics.json")
-    if final_test_metrics_path.exists():
-        import json
-        try:
-            final_results = json.loads(
-                final_test_metrics_path.read_text(encoding="utf-8")
-            )
-            st.markdown("#### One-time final test evaluation")
-            st.write(f"Selected model: **{final_results.get('selected_model', 'Not recorded')}**")
-            st.json(final_results.get("final_test_metrics", {}))
+    st.divider()
+    st.markdown("### Development cross-validation leaderboard")
+    if leaderboard is not None:
+        st.dataframe(leaderboard, use_container_width=True, hide_index=True)
+        if "uncalibrated_brier_score_mean" in leaderboard.columns:
             st.caption(
-                "Final test results are read-only after model selection. "
-                "Do not use this partition for further tuning."
+                "CV Brier scores are calculated from raw, uncalibrated candidate "
+                "probabilities. Do not compare them as final calibrated probability quality."
             )
-        except (OSError, ValueError) as error:
-            st.warning(f"Could not read final benchmark metrics: {error}")
+    else:
+        st.info("No advanced benchmark leaderboard found in the local reports folder.")
 
-    final_fairness = load_report("final_benchmark_fairness_summary.csv")
-    if final_fairness is not None:
-        st.markdown("#### Final-test subgroup disparity summary")
-        st.dataframe(
-            final_fairness,
-            use_container_width=True,
-            hide_index=True,
+    current_fairness = load_report("final_benchmark_fairness_summary.csv")
+    current_groups = load_report("final_benchmark_group_metrics.csv")
+    if current_fairness is not None:
+        st.divider()
+        st.markdown("### Current benchmark · final-test subgroup disparities")
+        st.dataframe(current_fairness, use_container_width=True, hide_index=True)
+        if current_groups is not None:
+            with st.expander("Detailed subgroup metrics and sample sizes"):
+                st.dataframe(current_groups, use_container_width=True, hide_index=True)
+
+    with st.expander("Earlier baseline experiments (separate model run)"):
+        st.caption(
+            "The following reports belong to the earlier enriched Logistic Regression "
+            "baseline and should not be presented as metrics for the advanced benchmark model."
         )
+        raw_comparison = load_report("model_comparison.csv")
+        calibrated_comparison = load_report("calibrated_model_comparison.csv")
+        threshold_data = load_report("calibrated_threshold_comparison.csv")
+
+        if raw_comparison is not None:
+            st.markdown("#### Application-only vs enriched baseline")
+            st.dataframe(raw_comparison, use_container_width=True, hide_index=True)
+        if calibrated_comparison is not None:
+            st.markdown("#### Earlier calibration results")
+            st.dataframe(calibrated_comparison, use_container_width=True, hide_index=True)
+        if threshold_data is not None:
+            st.markdown("#### Earlier threshold sensitivity")
+            metric_options = [
+                name for name in [
+                    "f1_score", "precision", "recall",
+                    "balanced_accuracy", "false_positive_rate", "risk_flag_rate"
+                ] if name in threshold_data.columns
+            ]
+            if metric_options:
+                metric = st.selectbox(
+                    "Earlier baseline metric",
+                    metric_options,
+                    key="legacy_threshold_metric",
+                )
+                chart_data = threshold_data.pivot(
+                    index="threshold", columns="model", values=metric
+                )
+                st.line_chart(chart_data)
+
 
 
 # ============================================================
@@ -880,6 +864,36 @@ elif page == "Fairness & Calibration":
     show_page_header(
         "Fairness & Calibration Monitoring",
         "Compare probability calibration and prediction differences across groups",
+    )
+
+    current_group_metrics = load_report("final_benchmark_group_metrics.csv")
+    current_fairness_summary = load_report("final_benchmark_fairness_summary.csv")
+    if current_fairness_summary is not None:
+        st.markdown("### Current advanced benchmark · final-test subgroup diagnostics")
+        st.caption(
+            "These reports correspond to the selected advanced benchmark model and "
+            "its final-test partition. Group gaps are descriptive diagnostics, not "
+            "fairness certification."
+        )
+        st.dataframe(
+            current_fairness_summary,
+            use_container_width=True,
+            hide_index=True,
+        )
+        if current_group_metrics is not None:
+            with st.expander("Current benchmark group-level metrics and sample counts"):
+                st.dataframe(
+                    current_group_metrics,
+                    use_container_width=True,
+                    hide_index=True,
+                )
+        st.divider()
+
+    st.markdown("### Earlier fairness research (separate baseline model and validation split)")
+    st.caption(
+        "The gender sensitivity, gender ablation and 2,000-replicate bootstrap "
+        "reports below belong to earlier baseline experiments. They are valuable "
+        "research findings but are not measurements of the advanced final benchmark model."
     )
 
     calibration_data = load_report(
@@ -1263,6 +1277,11 @@ elif page == "Explainable AI":
         "SHAP feature importance and individual applicant explanations",
     )
 
+    st.info(
+        "Global and saved local SHAP files below were generated for the earlier "
+        "enriched Logistic Regression workflow. Live applicant explanations in "
+        "Applicant Assessment use the active local model artifact."
+    )
     shap_report = load_report(
         "shap_global_importance.csv"
     )
@@ -1468,6 +1487,201 @@ elif page == "Affordability & Human Review":
         "debt values entered above; living expenses, income stability and other "
         "obligations are not modelled. A low risk estimate does not imply approval."
     )
+
+
+# ============================================================
+# PAGE 7: PORTFOLIO DEMO
+# ============================================================
+
+elif page == "Portfolio Demo":
+
+    show_page_header(
+        "Interactive Portfolio Demo",
+        "Explore fictional borrower affordability and repayment stress scenarios",
+    )
+
+    st.success(
+        "This page works without private datasets or trained model files. "
+        "All profiles are fictional and all outputs are illustrative."
+    )
+    st.warning(
+        "Demo mode does not run machine learning and does not produce a "
+        "probability of default, credit score, loan approval or rejection."
+    )
+
+    profile_name = st.selectbox(
+        "Start with a fictional applicant profile",
+        list(DEMO_PROFILES.keys()),
+        key="portfolio_demo_profile",
+    )
+    profile = DEMO_PROFILES[profile_name]
+    st.caption(profile["description"])
+
+    with st.form("portfolio_demo_form"):
+        st.markdown("### Adjust the scenario")
+        left, right = st.columns(2)
+        with left:
+            demo_income = st.number_input(
+                "Monthly net income (₹)",
+                min_value=1000.0,
+                max_value=2000000.0,
+                value=float(profile["monthly_income"]),
+                step=1000.0,
+                key=f"demo_income_{profile_name}",
+            )
+            demo_existing_debt = st.number_input(
+                "Existing monthly debt payments (₹)",
+                min_value=0.0,
+                max_value=1000000.0,
+                value=float(profile["existing_monthly_debt"]),
+                step=500.0,
+                key=f"demo_debt_{profile_name}",
+            )
+            demo_loan_amount = st.number_input(
+                "Requested loan amount (₹)",
+                min_value=0.0,
+                max_value=10000000.0,
+                value=float(profile["requested_loan_amount"]),
+                step=10000.0,
+                key=f"demo_amount_{profile_name}",
+            )
+        with right:
+            demo_rate = st.number_input(
+                "Annual nominal interest rate (%)",
+                min_value=0.0,
+                max_value=25.0,
+                value=float(profile["annual_interest_rate_percent"]),
+                step=0.25,
+                key=f"demo_rate_{profile_name}",
+            )
+            demo_tenure = st.number_input(
+                "Loan tenure (months)",
+                min_value=1,
+                max_value=600,
+                value=int(profile["tenure_months"]),
+                step=1,
+                key=f"demo_tenure_{profile_name}",
+            )
+            demo_dti_limit = st.slider(
+                "Illustrative DTI reference (%)",
+                min_value=10,
+                max_value=80,
+                value=40,
+                step=5,
+                key=f"demo_dti_{profile_name}",
+            )
+
+        run_demo = st.form_submit_button(
+            "Run affordability and stress test",
+            type="primary",
+            use_container_width=True,
+        )
+
+    if run_demo:
+        try:
+            result = run_demo_scenario(
+                monthly_income=float(demo_income),
+                existing_monthly_debt=float(demo_existing_debt),
+                requested_loan_amount=float(demo_loan_amount),
+                annual_interest_rate_percent=float(demo_rate),
+                tenure_months=int(demo_tenure),
+                max_dti_ratio=float(demo_dti_limit) / 100.0,
+            )
+            base = result["base"]
+            stressed = result["stress"]
+
+            st.divider()
+            st.markdown("### Baseline scenario")
+            top = st.columns(4)
+            top[0].metric("Estimated monthly EMI", f"₹{base['monthly_emi']:,.0f}")
+            top[1].metric("Debt-to-income", f"{base['dti_percent']:.1f}%")
+            top[2].metric("Disposable income", f"₹{base['disposable_monthly_income']:,.0f}")
+            top[3].metric("Total interest", f"₹{base['total_interest']:,.0f}")
+
+            pressure_col, details_col = st.columns([1, 2])
+            with pressure_col:
+                st.metric("Financial pressure indicator", result["base_pressure"]["band"])
+            with details_col:
+                for reason in result["base_pressure"]["reasons"]:
+                    st.write(f"• {reason}")
+
+            st.markdown("### What-if stress test")
+            st.caption(
+                "Stress assumptions: monthly income falls by 10% and annual "
+                "interest rate rises by 2 percentage points. Loan amount, existing "
+                "debt and tenure remain unchanged."
+            )
+            stress_cols = st.columns(4)
+            stress_cols[0].metric(
+                "Stressed EMI",
+                f"₹{stressed['monthly_emi']:,.0f}",
+                delta=f"₹{stressed['monthly_emi'] - base['monthly_emi']:,.0f}",
+            )
+            stress_cols[1].metric(
+                "Stressed DTI",
+                f"{stressed['dti_percent']:.1f}%",
+                delta=f"{result['dti_change_percentage_points']:+.1f} pp",
+                delta_color="inverse",
+            )
+            stress_cols[2].metric(
+                "Stressed disposable income",
+                f"₹{stressed['disposable_monthly_income']:,.0f}",
+                delta=f"₹{stressed['disposable_monthly_income'] - base['disposable_monthly_income']:,.0f}",
+                delta_color="inverse",
+            )
+            stress_cols[3].metric(
+                "Stressed pressure",
+                result["stress_pressure"]["band"],
+            )
+
+            comparison = pd.DataFrame(
+                [
+                    {"Scenario": "Baseline", "DTI (%)": base["dti_percent"], "EMI (₹)": base["monthly_emi"]},
+                    {"Scenario": "Income −10%, rate +2pp", "DTI (%)": stressed["dti_percent"], "EMI (₹)": stressed["monthly_emi"]},
+                ]
+            ).set_index("Scenario")
+            st.markdown("#### Baseline vs stressed")
+            st.bar_chart(comparison[["DTI (%)"]])
+            st.dataframe(comparison, use_container_width=True)
+
+            st.info(
+                "The pressure indicator is a transparent arithmetic heuristic, "
+                "not a learned risk score. A real lending workflow would require "
+                "independent verification and human review."
+            )
+            st.download_button(
+                "Download synthetic scenario report (JSON)",
+                data=json.dumps(
+                    {
+                        "profile": profile_name,
+                        "inputs": {
+                            "monthly_income": float(demo_income),
+                            "existing_monthly_debt": float(demo_existing_debt),
+                            "requested_loan_amount": float(demo_loan_amount),
+                            "annual_interest_rate_percent": float(demo_rate),
+                            "tenure_months": int(demo_tenure),
+                            "illustrative_dti_reference_percent": int(demo_dti_limit),
+                        },
+                        "results": result,
+                    },
+                    indent=2,
+                ),
+                file_name="bankwise_synthetic_demo_report.json",
+                mime="application/json",
+            )
+        except (ValueError, TypeError) as error:
+            st.error(f"Could not calculate this synthetic scenario: {error}")
+
+    else:
+        st.markdown("### What you can explore")
+        st.write(
+            "Choose one of the fictional profiles, change income or loan "
+            "assumptions, and compare the baseline affordability calculation "
+            "with a simple adverse stress scenario."
+        )
+        st.caption(
+            "No applicant-level information is collected or saved by this demo page."
+        )
 
 
 # ============================================================
