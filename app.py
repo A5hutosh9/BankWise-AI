@@ -1591,6 +1591,22 @@ elif page == "Portfolio Demo":
                 step=5,
                 key=f"demo_dti_{profile_name}",
             )
+            income_shock_percent = st.slider(
+                "Stress: income reduction (%)",
+                min_value=0,
+                max_value=30,
+                value=10,
+                step=5,
+                key=f"demo_income_shock_{profile_name}",
+            )
+            rate_shock_points = st.slider(
+                "Stress: interest-rate increase (percentage points)",
+                min_value=0.0,
+                max_value=10.0,
+                value=2.0,
+                step=0.5,
+                key=f"demo_rate_shock_{profile_name}",
+            )
 
         run_demo = st.form_submit_button(
             "Run affordability and stress test",
@@ -1607,6 +1623,8 @@ elif page == "Portfolio Demo":
                 annual_interest_rate_percent=float(demo_rate),
                 tenure_months=int(demo_tenure),
                 max_dti_ratio=float(demo_dti_limit) / 100.0,
+                stress_income_reduction=float(income_shock_percent) / 100.0,
+                stress_rate_increase_percentage_points=float(rate_shock_points),
             )
             base = result["base"]
             stressed = result["stress"]
@@ -1628,9 +1646,11 @@ elif page == "Portfolio Demo":
 
             st.markdown("### What-if stress test")
             st.caption(
-                "Stress assumptions: monthly income falls by 10% and annual "
-                "interest rate rises by 2 percentage points. Loan amount, existing "
-                "debt and tenure remain unchanged."
+                f"Stress assumptions: monthly income falls by "
+                f"{result['stress_assumptions']['monthly_income_reduction_percent']:.0f}% "
+                f"and annual interest rate rises by "
+                f"{result['stress_assumptions']['annual_interest_rate_increase_percentage_points']:.1f} "
+                "percentage points. Loan amount, existing debt and tenure remain unchanged."
             )
             stress_cols = st.columns(4)
             stress_cols[0].metric(
@@ -1682,6 +1702,8 @@ elif page == "Portfolio Demo":
                             "annual_interest_rate_percent": float(demo_rate),
                             "tenure_months": int(demo_tenure),
                             "illustrative_dti_reference_percent": int(demo_dti_limit),
+                            "stress_income_reduction_percent": int(income_shock_percent),
+                            "stress_rate_increase_percentage_points": float(rate_shock_points),
                         },
                         "results": result,
                     },
