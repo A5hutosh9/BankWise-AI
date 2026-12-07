@@ -45,7 +45,7 @@ def test_expanded_benchmark_contains_linear_and_tree_candidates():
         "income": [10.0, 20.0, np.nan, 40.0],
         "segment": ["A", "B", "A", None],
     })
-    candidates = build_candidates(features)
+    candidates = build_candidates(features, seed=20261207)
     assert set(candidates) == {
         "logistic_regression",
         "random_forest",
@@ -53,6 +53,10 @@ def test_expanded_benchmark_contains_linear_and_tree_candidates():
         "gradient_boosting",
         "lightgbm",
     }
+    assert all(
+        candidate.named_steps["classifier"].get_params()["random_state"] == 20261207
+        for candidate in candidates.values()
+    )
 
 
 def test_calibration_bins_are_equal_frequency_and_have_intervals():
