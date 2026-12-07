@@ -537,6 +537,12 @@ if page == "Overview":
         st.info("Advanced benchmark metrics are not available yet. Run the local benchmark to populate this dashboard.")
 
     if leaderboard is not None and not leaderboard.empty and "average_precision_mean" in leaderboard:
+        if not report_file("benchmark_cv_leaderboard.csv").exists():
+            st.info(
+                "The public candidate chart is the archived three-model seed-42 benchmark. "
+                "The expanded five-candidate comparison appears after you run the updated "
+                "benchmark locally; the new candidates have not yet been scored on your data."
+            )
         st.markdown("### Candidate comparison")
         st.caption(
             "Development cross-validation Average Precision. These are candidate-selection "
@@ -893,6 +899,10 @@ elif page == "Applicant Assessment":
                     )
 
                     st.markdown("### Applicant snapshot")
+                    st.caption(
+                        "Amounts are displayed in the dataset's recorded units; "
+                        "they are not converted to INR."
+                    )
                     snapshot_fields = [
                         ("Annual income", "AMT_INCOME_TOTAL"),
                         ("Credit amount", "AMT_CREDIT"),
@@ -908,7 +918,7 @@ elif page == "Applicant Assessment":
                         value = pd.to_numeric(applicant.iloc[0][field], errors="coerce")
                         column.metric(
                             label,
-                            f"₹{value:,.0f}" if pd.notna(value) else "Not available",
+                            f"{value:,.0f}" if pd.notna(value) else "Not available",
                         )
 
                     display_fields = [
@@ -1250,6 +1260,12 @@ elif page == "Model Performance":
             )
 
         st.divider()
+        if not report_file("benchmark_cv_leaderboard.csv").exists():
+            st.info(
+                "This public leaderboard is the archived three-model seed-42 comparison. "
+                "Run the expanded benchmark locally to compare Extra Trees and LightGBM "
+                "alongside the earlier candidates."
+            )
         st.markdown("### Cross-validation candidate leaderboard")
         if leaderboard is not None and not leaderboard.empty and "average_precision_mean" in leaderboard:
             cv = leaderboard.copy()
