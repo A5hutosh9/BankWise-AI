@@ -25,7 +25,7 @@ The data reflects a historical lending context and should not be assumed represe
 
 ## Model selection and evaluation
 
-The advanced benchmark compares Logistic Regression, Random Forest and Gradient Boosting. Candidate selection uses development-only five-fold mean Average Precision. The selected Logistic Regression is calibrated with sigmoid calibration fitted within the development partition. The validation partition selects the F2-maximizing threshold. The final partition is reserved for evaluation after those choices.
+The original published seed-42 benchmark compared Logistic Regression, Random Forest and Gradient Boosting and selected Logistic Regression by development-only five-fold mean Average Precision. The expanded benchmark code now compares Logistic Regression, Random Forest, Extra Trees, classic Gradient Boosting and LightGBM, with Average Precision primary and ROC-AUC as a tie-breaker. The expanded candidate set has not yet been run against the private enriched dataset in this revision, so the published metrics below remain the earlier three-candidate benchmark and must not be attributed to LightGBM or Extra Trees. The selected candidate is calibrated with sigmoid calibration fitted within the development partition. The validation partition selects the F2-maximizing threshold. The final partition is reserved for evaluation after those choices.
 
 Latest locally reported final-test results:
 
@@ -56,7 +56,7 @@ The earlier fairness ablation demonstrates trade-offs: removing CODE_GENDER redu
 
 ## Explainability
 
-The live applicant SHAP workflow explains the active local calibrated model and samples its background rows from the advanced benchmark development partition. Saved global SHAP plots and precomputed example explanations belong to the earlier enriched Logistic Regression workflow unless regenerated. Explanations describe raw model-score contributions and are not causal explanations.
+The live applicant SHAP workflow supports linear and tree-based benchmark candidates. Linear SHAP contributions are additive in raw decision-score space; TreeSHAP contributions are calculated in positive-class probability space. Background rows are sampled only from the development partition, using the benchmark seed recorded in local metadata. Saved global SHAP plots and precomputed example explanations belong to the earlier enriched Logistic Regression workflow unless regenerated. Explanations are model attributions, not causal explanations or proof that a feature caused an outcome.
 
 ## Limitations and risks
 
@@ -65,6 +65,7 @@ The live applicant SHAP workflow explains the active local calibrated model and 
 - A sensitive feature's removal does not remove proxy information.
 - Aggregate calibration does not guarantee calibration for every subgroup or probability range.
 - The selected threshold reflects an F2 objective, not lender costs or policy.
+- The expanded five-candidate benchmark has not been independently rerun in this revision; candidate additions are methodological changes, not evidence of improved test performance.
 - The affordability calculator excludes living costs, fees, insurance, taxes, variable rates and income volatility.
 - Synthetic portfolio-demo outputs are heuristic scenario indicators; no trained model is run in demo mode.
 - No live credit-bureau, identity-verification, fraud, income-verification or banking integrations are provided.
