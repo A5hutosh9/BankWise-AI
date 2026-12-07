@@ -140,7 +140,7 @@ def build_candidates(X: pd.DataFrame, seed: int = RANDOM_STATE) -> dict[str, Pip
             max_features="sqrt",
             class_weight="balanced_subsample",
             n_jobs=-1,
-            random_state=RANDOM_STATE,
+            random_state=seed,
         ),
         "extra_trees": ExtraTreesClassifier(
             n_estimators=240,
@@ -149,7 +149,7 @@ def build_candidates(X: pd.DataFrame, seed: int = RANDOM_STATE) -> dict[str, Pip
             max_features="sqrt",
             class_weight="balanced",
             n_jobs=-1,
-            random_state=RANDOM_STATE,
+            random_state=seed,
         ),
         "gradient_boosting": GradientBoostingClassifier(
             n_estimators=100,
@@ -158,7 +158,7 @@ def build_candidates(X: pd.DataFrame, seed: int = RANDOM_STATE) -> dict[str, Pip
             min_samples_leaf=80,
             subsample=0.8,
             max_features=0.7,
-            random_state=RANDOM_STATE,
+            random_state=seed,
         ),
         "lightgbm": LGBMClassifier(
             objective="binary",
@@ -174,7 +174,7 @@ def build_candidates(X: pd.DataFrame, seed: int = RANDOM_STATE) -> dict[str, Pip
             reg_lambda=2.0,
             max_bin=127,
             n_jobs=-1,
-            random_state=RANDOM_STATE,
+            random_state=seed,
             verbosity=-1,
             force_col_wise=True,
         ),
