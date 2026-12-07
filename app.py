@@ -6,6 +6,9 @@ import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
+import plotly.graph_objects as go
+
+from src.dashboard.metrics import confusion_matrix_values, operating_point_counts
 
 from src.decision.affordability import calculate_loan_affordability
 from src.decision.policy import create_human_review_recommendation
@@ -50,7 +53,146 @@ st.markdown(
     """
     <style>
     .main {
-        background-color: #0e1117;
+        background-color: #0b1220;
+    }
+
+    .block-container {
+        max-width: 1500px;
+        padding-top: 2rem;
+        padding-bottom: 3rem;
+    }
+
+    [data-testid="stMetric"] {
+        background: linear-gradient(145deg, rgba(23, 37, 58, 0.92), rgba(15, 25, 41, 0.92));
+        border: 1px solid rgba(96, 165, 250, 0.17);
+        border-radius: 14px;
+        padding: 15px 18px;
+        min-height: 112px;
+    }
+
+    [data-testid="stMetricLabel"] {
+        color: #a7b6ca;
+        font-weight: 600;
+    }
+
+    [data-testid="stMetricValue"] {
+        color: #f4f8ff;
+        font-weight: 720;
+    }
+
+    [data-testid="stMetricDelta"] {
+        font-weight: 600;
+    }
+
+    [data-testid="stSidebar"] {
+        border-right: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    [data-testid="stSidebar"] [data-testid="stRadio"] label {
+        border-radius: 8px;
+    }
+
+    .hero-panel {
+        background: linear-gradient(120deg, rgba(18, 39, 66, 0.98), rgba(15, 23, 42, 0.95) 58%, rgba(16, 44, 54, 0.92));
+        border: 1px solid rgba(96, 165, 250, 0.25);
+        border-radius: 20px;
+        padding: 30px 32px;
+        margin: 0 0 22px 0;
+    }
+
+    .hero-eyebrow {
+        color: #7dd3fc;
+        font-size: 0.75rem;
+        font-weight: 750;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        margin-bottom: 10px;
+    }
+
+    .hero-heading {
+        color: #f8fafc;
+        font-size: clamp(2rem, 4vw, 3.1rem);
+        font-weight: 800;
+        letter-spacing: -0.04em;
+        line-height: 1.05;
+        margin: 0;
+    }
+
+    .hero-heading span {
+        color: #60a5fa;
+    }
+
+    .hero-copy {
+        color: #cbd5e1;
+        font-size: 1.02rem;
+        line-height: 1.6;
+        max-width: 850px;
+        margin: 14px 0 18px 0;
+    }
+
+    .hero-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 9px;
+    }
+
+    .hero-tag {
+        color: #dbeafe;
+        background: rgba(30, 64, 100, 0.55);
+        border: 1px solid rgba(125, 211, 252, 0.22);
+        border-radius: 999px;
+        padding: 6px 11px;
+        font-size: 0.78rem;
+        font-weight: 650;
+    }
+
+    .feature-card {
+        background: rgba(17, 29, 47, 0.78);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 14px;
+        padding: 17px 18px;
+        min-height: 132px;
+        margin-bottom: 10px;
+    }
+
+    .feature-card h4 {
+        color: #e2e8f0;
+        font-size: 1rem;
+        margin: 0 0 8px 0;
+    }
+
+    .feature-card p {
+        color: #aebdd0;
+        font-size: 0.9rem;
+        line-height: 1.5;
+        margin: 0;
+    }
+
+    .section-kicker {
+        color: #7dd3fc;
+        font-size: 0.75rem;
+        font-weight: 750;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        margin-bottom: 5px;
+    }
+
+    .notice {
+        background-color: rgba(30, 58, 90, 0.52);
+        border-left: 4px solid #60a5fa;
+        padding: 15px 17px;
+        border-radius: 9px;
+        color: #dbeafe;
+        margin: 16px 0;
+    }
+
+    div[data-testid="stAlert"] {
+        border-radius: 12px;
+    }
+
+    .stButton > button, .stDownloadButton > button {
+        border-radius: 10px;
+        font-weight: 650;
     }
 
     [data-testid="stSidebar"] {
@@ -160,6 +302,23 @@ def show_page_header(title, description):
     st.divider()
 
 
+
+def style_plotly_figure(figure, height=350):
+    """Apply the shared dark dashboard theme to Plotly figures."""
+    figure.update_layout(
+        template="plotly_dark",
+        height=height,
+        paper_bgcolor="rgba(0, 0, 0, 0)",
+        plot_bgcolor="rgba(0, 0, 0, 0)",
+        font={"family": "Arial, sans-serif", "color": "#dbe7f5", "size": 12},
+        margin={"l": 24, "r": 20, "t": 38, "b": 42},
+        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "left", "x": 0},
+    )
+    figure.update_xaxes(showgrid=False, zeroline=False, linecolor="rgba(148, 163, 184, 0.2)")
+    figure.update_yaxes(gridcolor="rgba(148, 163, 184, 0.14)", zeroline=False)
+    return figure
+
+
 # ============================================================
 # CACHED MODEL AND DATA
 # ============================================================
@@ -260,19 +419,6 @@ with st.sidebar:
 
 if page == "Overview":
 
-    show_page_header(
-        "BankWise-AI Dashboard",
-        "AI-powered credit risk assessment and model monitoring",
-    )
-
-    st.markdown(
-        """
-        This platform combines applicant information and historical
-        credit records to estimate the probability of recorded
-        payment difficulties.
-        """
-    )
-
     benchmark_results = (
         load_json_report("final_benchmark_metrics.json")
         or load_public_benchmark_summary()
@@ -282,135 +428,157 @@ if page == "Overview":
         if benchmark_results else {}
     )
 
+    leaderboard = load_report("benchmark_cv_leaderboard.csv")
+    if leaderboard is None and benchmark_results:
+        rows = benchmark_results.get("cv_leaderboard", [])
+        leaderboard = pd.DataFrame(rows) if rows else None
+
+    st.markdown(
+        """
+        <div class="hero-panel">
+            <div class="hero-eyebrow">Credit risk research · Portfolio edition</div>
+            <h1 class="hero-heading">BankWise<span>-AI</span></h1>
+            <p class="hero-copy">
+                An explainable credit-risk research platform combining multi-table
+                feature engineering, calibrated model evaluation, subgroup diagnostics,
+                and human-review-oriented affordability analysis.
+            </p>
+            <div class="hero-tags">
+                <span class="hero-tag">Home Credit Default Risk</span>
+                <span class="hero-tag">390 engineered features</span>
+                <span class="hero-tag">70 / 15 / 15 evaluation split</span>
+                <span class="hero-tag">Human review · no auto decisions</span>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     if final_metrics:
-        st.markdown("### Latest benchmark · final holdout")
+        selected_model = str(
+            benchmark_results.get("selected_model", "Not recorded")
+        ).replace("_", " ").title()
         metric_source = (
             "Local final-test report"
             if report_file("final_benchmark_metrics.json").exists()
             else "Published aggregate benchmark summary"
         )
+        st.markdown('<div class="section-kicker">Latest model snapshot</div>', unsafe_allow_html=True)
+        st.markdown(f"### {selected_model}")
         st.caption(
-            f"Selected model: {benchmark_results.get('selected_model', 'Not recorded')} "
-            f"· {metric_source}. These are advanced benchmark final-test metrics."
+            f"Selected by development-only 5-fold cross-validation · "
+            f"Final holdout metrics · {metric_source}"
         )
-        col1, col2, col3, col4 = st.columns(4)
-        col1.metric("ROC-AUC", f"{final_metrics.get('roc_auc', float('nan')):.4f}")
-        col2.metric("Average Precision", f"{final_metrics.get('average_precision', float('nan')):.4f}")
-        col3.metric("Brier Score", f"{final_metrics.get('brier_score', float('nan')):.5f}")
-        col4.metric("Log Loss", f"{final_metrics.get('log_loss', float('nan')):.5f}")
+
+        metric_cols = st.columns(4)
+        metric_cols[0].metric("ROC-AUC", f"{final_metrics.get('roc_auc', float('nan')):.4f}")
+        metric_cols[1].metric("Average Precision", f"{final_metrics.get('average_precision', float('nan')):.4f}")
+        metric_cols[2].metric("Brier Score", f"{final_metrics.get('brier_score', float('nan')):.5f}")
+        metric_cols[3].metric("Log Loss", f"{final_metrics.get('log_loss', float('nan')):.5f}")
+
+        split = benchmark_results.get("split", {})
+        st.markdown("### Evaluation design")
+        design_cols = st.columns(4)
+        design_cols[0].metric("Development rows", f"{split.get('development_rows', 0):,}" if split else "—")
+        design_cols[1].metric("Validation rows", f"{split.get('validation_rows', 0):,}" if split else "—")
+        design_cols[2].metric("Final holdout rows", f"{int(final_metrics.get('rows', split.get('final_test_rows', 0))):,}")
+        design_cols[3].metric("Positive event rate", f"{final_metrics.get('event_rate', float('nan')):.2%}")
+
         if ACTIVE_MODEL_INFO is None:
             st.warning(
-                "The final benchmark report is available, but its local model artifact "
-                "is not installed. Local applicant inference is unavailable; the "
-                "Portfolio Demo remains available."
+                "The public aggregate benchmark is available, but no local model "
+                "artifact is installed. Applicant-level inference is unavailable; "
+                "the Portfolio Demo works without private files."
             )
         elif ACTIVE_MODEL_INFO.source != "final_benchmark":
             st.warning(
-                "The local inference artifact is the earlier baseline, not the "
-                "advanced benchmark model shown above."
+                "The installed inference artifact is the earlier baseline, not "
+                "the advanced benchmark model shown in this report."
             )
     else:
-        comparison = load_report("calibrated_model_comparison.csv")
-        if comparison is not None:
-            st.warning("Advanced benchmark metrics are unavailable. Showing the earlier enriched baseline results.")
-            enriched = comparison[
-                (comparison["model"] == "enriched_logistic")
-                & (comparison["probability_type"] == "calibrated")
+        st.info("Advanced benchmark metrics are not available yet. Run the local benchmark to populate this dashboard.")
+
+    if leaderboard is not None and not leaderboard.empty and "average_precision_mean" in leaderboard:
+        st.markdown("### Candidate comparison")
+        st.caption(
+            "Development cross-validation Average Precision. These are candidate-selection "
+            "results, not final holdout scores. Error bars show fold-to-fold standard deviation."
+        )
+        chart_data = leaderboard.copy()
+        chart_data["Model"] = (
+            chart_data["model"].astype(str).str.replace("_", " ", regex=False).str.title()
+        )
+        chart_data = chart_data.sort_values("average_precision_mean", ascending=True)
+        figure = go.Figure(
+            go.Bar(
+                x=chart_data["average_precision_mean"],
+                y=chart_data["Model"],
+                orientation="h",
+                error_x={
+                    "type": "data",
+                    "array": chart_data.get(
+                        "average_precision_std",
+                        pd.Series([0.0] * len(chart_data), index=chart_data.index),
+                    ).fillna(0).tolist(),
+                    "visible": True,
+                },
+                marker={"color": "#60a5fa"},
+                hovertemplate="%{y}<br>Mean Average Precision: %{x:.4f}<extra></extra>",
+            )
+        )
+        figure.update_layout(
+            title="5-fold development CV · mean Average Precision",
+            xaxis_title="Average Precision",
+            yaxis_title="",
+            xaxis={"rangemode": "tozero"},
+        )
+        style_plotly_figure(figure, height=290)
+        st.plotly_chart(figure, use_container_width=True, config={"displayModeBar": False})
+
+    st.markdown("### What the platform brings together")
+    card_cols = st.columns(2)
+    cards = [
+        ("Multi-table credit features", "Combines applicant, bureau, previous-loan and repayment-history information into a structured feature set."),
+        ("Calibrated risk modelling", "Compares Logistic Regression, Random Forest and Gradient Boosting with development-only model selection."),
+        ("Explainability and fairness", "Uses SHAP and subgroup diagnostics to inspect model behaviour and expose trade-offs."),
+        ("Affordability and human review", "Calculates EMI, DTI and disposable income, with explicit review-oriented safeguards."),
+    ]
+    for index, (title, description) in enumerate(cards):
+        with card_cols[index % 2]:
+            st.markdown(
+                f'<div class="feature-card"><h4>{title}</h4><p>{description}</p></div>',
+                unsafe_allow_html=True,
+            )
+
+    with st.expander("Earlier baseline experiments · historical comparison"):
+        model_comparison = load_report("model_comparison.csv")
+        if model_comparison is not None:
+            st.caption(
+                "These experiments belong to the earlier baseline run and are not "
+                "the current advanced benchmark."
+            )
+            display_columns = [
+                column for column in [
+                    "model", "roc_auc", "average_precision", "balanced_accuracy",
+                    "precision", "recall", "f1_score"
+                ] if column in model_comparison.columns
             ]
-            if not enriched.empty:
-                metrics = enriched.iloc[0]
-                col1, col2, col3, col4 = st.columns(4)
-                col1.metric("Baseline ROC-AUC", f"{metrics['roc_auc']:.4f}")
-                col2.metric("Baseline Average Precision", f"{metrics['average_precision']:.4f}")
-                col3.metric("Baseline Brier Score", f"{metrics['brier_score']:.5f}")
-                col4.metric("Baseline Log Loss", f"{metrics['log_loss']:.5f}")
+            st.dataframe(
+                model_comparison[display_columns],
+                use_container_width=True,
+                hide_index=True,
+            )
         else:
-            st.info("Run the local benchmark to populate model evaluation metrics.")
-
-    model_comparison = load_report("model_comparison.csv")
-
-    st.markdown("### Platform Capabilities")
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-
-        st.markdown("#### 📊 Predictive Analytics")
-
-        st.write(
-            "Uses application and historical credit features "
-            "to estimate payment-difficulty probability."
-        )
-
-        st.markdown("#### 🧠 Explainable AI")
-
-        st.write(
-            "Uses SHAP to identify influential features "
-            "and explain individual model predictions."
-        )
-
-    with col2:
-
-        st.markdown("#### ⚖️ Fairness Monitoring")
-
-        st.write(
-            "Examines prediction performance and probability "
-            "calibration across demographic groups."
-        )
-
-        st.markdown("#### 📈 Model Evaluation")
-
-        st.write(
-            "Displays ROC-AUC, Average Precision, Brier score, "
-            "threshold sensitivity and log loss."
-        )
-
-    st.divider()
-
-    st.markdown("### Earlier baseline model comparison")
-    st.caption(
-        "This table is retained as a historical comparison from the earlier "
-        "baseline experiment; the latest advanced benchmark metrics are shown above."
-    )
-
-    if model_comparison is not None:
-
-        display_columns = [
-            "model",
-            "roc_auc",
-            "average_precision",
-            "balanced_accuracy",
-            "precision",
-            "recall",
-            "f1_score",
-        ]
-
-        available = [
-            column
-            for column in display_columns
-            if column in model_comparison.columns
-        ]
-
-        st.dataframe(
-            model_comparison[available],
-            use_container_width=True,
-            hide_index=True,
-        )
-
-    else:
-        st.info(
-            "The earlier baseline comparison table is kept in local research reports "
-            "and is not bundled with the public portfolio demo."
-        )
+            st.info("Earlier applicant-level baseline reports are local-only and are not included in the public demo.")
 
     st.markdown(
         """
         <div class="notice">
-        <b>Responsible AI notice:</b>
-        This is an educational research prototype.
-        Its output estimates recorded payment-difficulty risk.
-        It does not predict actual bank approval or rejection and
-        must not be used as an autonomous lending decision.
+            <b>Responsible-use boundary</b><br>
+            The model estimates the Home Credit dataset's recorded payment-difficulty
+            outcome. It does not predict loan approval, and it is not validated for
+            Indian borrowers or current lending markets. All real-world use would
+            require independent validation, governance and meaningful human oversight.
         </div>
         """,
         unsafe_allow_html=True,
@@ -774,7 +942,7 @@ elif page == "Model Performance":
 
     show_page_header(
         "Model Performance",
-        "Latest benchmark results, model selection and threshold behaviour",
+        "Holdout quality, candidate selection and the behaviour of the research operating point",
     )
 
     final_results = (
@@ -787,92 +955,253 @@ elif page == "Model Performance":
         if public_summary and public_summary.get("cv_leaderboard"):
             leaderboard = pd.DataFrame(public_summary["cv_leaderboard"])
 
-    if final_results and final_results.get("final_test_metrics"):
-        metrics = final_results["final_test_metrics"]
-        st.markdown("### Selected model · final holdout")
-        st.write(f"**{final_results.get('selected_model', 'Not recorded')}**")
-        st.caption(
-            "Candidate selection used development-only 5-fold cross-validation. "
-            "The F2 threshold was selected on validation data. The final test "
-            "partition is for reporting, not further tuning."
-        )
-        col1, col2, col3, col4 = st.columns(4)
-        col1.metric("ROC-AUC", f"{metrics.get('roc_auc', float('nan')):.4f}")
-        col2.metric("Average Precision", f"{metrics.get('average_precision', float('nan')):.4f}")
-        col3.metric("Brier Score", f"{metrics.get('brier_score', float('nan')):.5f}")
-        col4.metric("Log Loss", f"{metrics.get('log_loss', float('nan')):.5f}")
-
-        operational = [
-            ("Selected threshold", f"{metrics.get('threshold', float('nan')):.4f}"),
-            ("Precision", f"{metrics.get('precision', float('nan')):.2%}"),
-            ("Recall", f"{metrics.get('recall', float('nan')):.2%}"),
-            ("Risk-flag rate", f"{metrics.get('risk_flag_rate', float('nan')):.2%}"),
-        ]
-        cols = st.columns(4)
-        for column, (label, value) in zip(cols, operational):
-            column.metric(label, value)
-
-        with st.expander("Final-test confusion matrix counts"):
-            cm = pd.DataFrame(
-                [
-                    {"Outcome": "Actual payment difficulty", "Count": metrics.get("true_positive", 0) + metrics.get("false_negative", 0)},
-                    {"Outcome": "True positives", "Count": metrics.get("true_positive", 0)},
-                    {"Outcome": "False positives", "Count": metrics.get("false_positive", 0)},
-                    {"Outcome": "True negatives", "Count": metrics.get("true_negative", 0)},
-                    {"Outcome": "False negatives", "Count": metrics.get("false_negative", 0)},
-                ]
-            )
-            st.dataframe(cm, use_container_width=True, hide_index=True)
-        st.warning(
-            "The selected threshold is an F2-oriented research operating point, "
-            "not a bank approval or rejection cutoff. Its precision and false-positive "
-            "count must be considered before interpreting risk flags."
-        )
-    else:
+    if not final_results or not final_results.get("final_test_metrics"):
         st.info(
             "The advanced benchmark report is not available. Run the local "
             "benchmark and refresh this page."
         )
-
-    st.divider()
-    st.markdown("### Development cross-validation leaderboard")
-    if leaderboard is not None:
-        st.dataframe(leaderboard, use_container_width=True, hide_index=True)
-        if "uncalibrated_brier_score_mean" in leaderboard.columns:
-            st.caption(
-                "CV Brier scores are calculated from raw, uncalibrated candidate "
-                "probabilities. Do not compare them as final calibrated probability quality."
-            )
     else:
-        st.info("No advanced benchmark leaderboard found in the local reports folder.")
-
-    threshold_curve = load_report("benchmark_validation_threshold_curve.csv")
-    if threshold_curve is not None and "f2_score" in threshold_curve.columns:
-        st.divider()
-        st.markdown("### Validation threshold selection")
-        st.line_chart(
-            threshold_curve.set_index("threshold")[["precision", "recall", "f2_score"]]
+        metrics = final_results["final_test_metrics"]
+        threshold = float(
+            metrics.get(
+                "threshold",
+                final_results.get("selected_threshold_from_validation", float("nan")),
+            )
         )
+        selected_model = str(
+            final_results.get("selected_model", "Not recorded")
+        ).replace("_", " ").title()
+
+        st.markdown('<div class="section-kicker">Final holdout evaluation</div>', unsafe_allow_html=True)
+        st.markdown(f"### {selected_model}")
         st.caption(
-            "The threshold is chosen on validation data by F2 maximization. "
-            "It is a research operating point, not a lending cutoff."
+            "The final test partition is held back for reporting. Candidate selection "
+            "uses development-only 5-fold cross-validation; the F2 operating threshold "
+            "is selected on validation data."
         )
 
-    current_fairness = load_report("final_benchmark_fairness_summary.csv")
-    current_groups = load_report("final_benchmark_group_metrics.csv")
-    if current_fairness is None:
-        public_summary = load_public_benchmark_summary()
-        if public_summary and public_summary.get("fairness_summary"):
-            current_fairness = pd.DataFrame(public_summary["fairness_summary"])
-    if current_fairness is not None:
-        st.divider()
-        st.markdown("### Current benchmark · final-test subgroup disparities")
-        st.dataframe(current_fairness, use_container_width=True, hide_index=True)
-        if current_groups is not None:
-            with st.expander("Detailed subgroup metrics and sample sizes"):
-                st.dataframe(current_groups, use_container_width=True, hide_index=True)
+        quality = st.columns(4)
+        quality[0].metric("ROC-AUC", f"{metrics.get('roc_auc', float('nan')):.4f}")
+        quality[1].metric("Average Precision", f"{metrics.get('average_precision', float('nan')):.4f}")
+        quality[2].metric("Brier Score", f"{metrics.get('brier_score', float('nan')):.5f}")
+        quality[3].metric("Log Loss", f"{metrics.get('log_loss', float('nan')):.5f}")
 
-    with st.expander("Earlier baseline experiments (separate model run)"):
+        operating = st.columns(5)
+        operating[0].metric("Validation-selected threshold", f"{threshold:.4f}")
+        operating[1].metric("Precision", f"{metrics.get('precision', float('nan')):.2%}")
+        operating[2].metric("Recall", f"{metrics.get('recall', float('nan')):.2%}")
+        operating[3].metric("F2 score", f"{metrics.get('f2_score', float('nan')):.3f}")
+        operating[4].metric("Risk-flag rate", f"{metrics.get('risk_flag_rate', float('nan')):.2%}")
+
+        counts = operating_point_counts(metrics)
+        st.caption(
+            f"At this threshold, {counts['flagged_cases']:,} of "
+            f"{int(metrics.get('rows', 0)):,} holdout cases are flagged. "
+            f"Of these, {counts['true_positive']:,} are true positives and "
+            f"{counts['false_positive']:,} are false positives."
+        )
+        st.warning(
+            "This is a research screening point, not a lending cutoff. "
+            "The false-positive volume is substantial; a risk flag is not a rejection "
+            "and requires careful human assessment."
+        )
+
+        left, right = st.columns([1, 1.15])
+        with left:
+            st.markdown("#### Confusion matrix")
+            matrix = confusion_matrix_values(metrics)
+            labels = [
+                ["True Negative", "False Positive"],
+                ["False Negative", "True Positive"],
+            ]
+            heatmap = go.Figure(
+                go.Heatmap(
+                    z=matrix,
+                    x=["Predicted · No difficulty", "Predicted · Difficulty"],
+                    y=["Actual · No difficulty", "Actual · Difficulty"],
+                    text=[
+                        [f"{value:,}" for value in row]
+                        for row in matrix
+                    ],
+                    texttemplate="%{text}",
+                    hovertemplate="%{y}<br>%{x}<br>Count: %{z:,}<extra></extra>",
+                    colorscale=[
+                        [0.0, "#142238"],
+                        [0.45, "#1d4e75"],
+                        [1.0, "#38bdf8"],
+                    ],
+                    showscale=False,
+                )
+            )
+            heatmap.update_layout(
+                title="Final-test counts",
+                xaxis_title="",
+                yaxis_title="",
+                yaxis={"autorange": "reversed"},
+            )
+            style_plotly_figure(heatmap, height=320)
+            st.plotly_chart(heatmap, use_container_width=True, config={"displayModeBar": False})
+        with right:
+            st.markdown("#### What the metrics mean")
+            st.markdown(
+                f"""
+                - **ROC-AUC · {metrics.get('roc_auc', float('nan')):.3f}:** ranking
+                  separation across thresholds.
+                - **Average Precision · {metrics.get('average_precision', float('nan')):.3f}:**
+                  precision-recall performance for the imbalanced target.
+                - **Recall · {metrics.get('recall', float('nan')):.1%}:** share of
+                  recorded payment-difficulty cases detected at the selected threshold.
+                - **Precision · {metrics.get('precision', float('nan')):.1%}:**
+                  share of flagged cases that were recorded positive cases.
+                """
+            )
+            st.markdown("#### Evaluation population")
+            split = final_results.get("split", {})
+            population_cols = st.columns(2)
+            population_cols[0].metric("Final-test rows", f"{int(metrics.get('rows', split.get('final_test_rows', 0))):,}")
+            population_cols[1].metric("Recorded event rate", f"{metrics.get('event_rate', float('nan')):.2%}")
+            if split:
+                st.caption(
+                    f"Split seed {split.get('seed', '—')} · "
+                    f"{split.get('cv_folds', '—')}-fold CV on "
+                    f"{int(split.get('cv_rows', 0)):,} development rows · "
+                    f"{split.get('feature_count', '—')} model features"
+                )
+
+        st.divider()
+        st.markdown("### Cross-validation candidate leaderboard")
+        if leaderboard is not None and not leaderboard.empty and "average_precision_mean" in leaderboard:
+            cv = leaderboard.copy()
+            cv["Model"] = cv["model"].astype(str).str.replace("_", " ", regex=False).str.title()
+            cv = cv.sort_values("average_precision_mean", ascending=True)
+            cv_fig = go.Figure(
+                go.Bar(
+                    x=cv["average_precision_mean"],
+                    y=cv["Model"],
+                    orientation="h",
+                    error_x={
+                        "type": "data",
+                        "array": cv.get(
+                            "average_precision_std",
+                            pd.Series([0.0] * len(cv), index=cv.index),
+                        ).fillna(0).tolist(),
+                        "visible": True,
+                    },
+                    marker={"color": "#38bdf8"},
+                    hovertemplate="%{y}<br>Mean AP: %{x:.4f}<extra></extra>",
+                )
+            )
+            cv_fig.update_layout(
+                title="Development CV mean Average Precision",
+                xaxis_title="Mean Average Precision",
+                yaxis_title="",
+                xaxis={"rangemode": "tozero"},
+            )
+            style_plotly_figure(cv_fig, height=290)
+            st.plotly_chart(cv_fig, use_container_width=True, config={"displayModeBar": False})
+            st.caption(
+                "Cross-validation uses development data for model selection. "
+                "Its Brier scores are uncalibrated candidate outputs and should "
+                "not be compared with the final calibrated holdout Brier score."
+            )
+            with st.expander("Full cross-validation leaderboard"):
+                st.dataframe(leaderboard, use_container_width=True, hide_index=True)
+        else:
+            st.info("No development cross-validation leaderboard was found.")
+
+        threshold_curve = load_report("benchmark_validation_threshold_curve.csv")
+        if threshold_curve is not None and {
+            "threshold", "precision", "recall", "f2_score"
+        }.issubset(threshold_curve.columns):
+            st.divider()
+            st.markdown("### Validation threshold trade-off")
+            threshold_fig = go.Figure()
+            for column, label in [
+                ("precision", "Precision"),
+                ("recall", "Recall"),
+                ("f2_score", "F2 score"),
+            ]:
+                threshold_fig.add_trace(
+                    go.Scatter(
+                        x=threshold_curve["threshold"],
+                        y=threshold_curve[column],
+                        mode="lines",
+                        name=label,
+                        line={"width": 2.5},
+                    )
+                )
+            if np.isfinite(threshold):
+                threshold_fig.add_vline(
+                    x=threshold,
+                    line_dash="dash",
+                    line_color="#f59e0b",
+                    annotation_text=f"Selected {threshold:.3f}",
+                    annotation_position="top right",
+                )
+            threshold_fig.update_layout(
+                title="Validation-set threshold sensitivity",
+                xaxis_title="Classification threshold",
+                yaxis_title="Metric value",
+                yaxis={"range": [0, 1]},
+            )
+            style_plotly_figure(threshold_fig, height=360)
+            st.plotly_chart(threshold_fig, use_container_width=True, config={"displayModeBar": False})
+            st.caption(
+                "This curve is calculated on validation data. It is not recomputed "
+                "on the final holdout and does not establish a lending decision rule."
+            )
+        else:
+            st.info(
+                "The detailed validation threshold curve is a local report. "
+                "It is not included in the public aggregate summary."
+            )
+
+        current_fairness = load_report("final_benchmark_fairness_summary.csv")
+        if current_fairness is None:
+            public_summary = load_public_benchmark_summary()
+            if public_summary and public_summary.get("fairness_summary"):
+                current_fairness = pd.DataFrame(public_summary["fairness_summary"])
+
+        if current_fairness is not None and not current_fairness.empty:
+            st.divider()
+            st.markdown("### Final-test subgroup disparity diagnostics")
+            st.caption(
+                "Maximum-minus-minimum gaps across groups with at least 200 records. "
+                "These are descriptive differences, not fairness certification."
+            )
+            metric_choices = list(current_fairness["metric"].dropna().unique())
+            preferred = "risk_flag_rate" if "risk_flag_rate" in metric_choices else metric_choices[0]
+            selected_gap = st.selectbox(
+                "Disparity measure",
+                metric_choices,
+                index=metric_choices.index(preferred),
+                key="performance_fairness_measure",
+            )
+            gap_data = current_fairness[current_fairness["metric"] == selected_gap].copy()
+            gap_data["Attribute"] = gap_data["attribute"].astype(str).str.replace("_", " ", regex=False).str.title()
+            gap_data["Gap (percentage points)"] = gap_data["disparity_gap_max_minus_min"] * 100.0
+            gap_data = gap_data.sort_values("Gap (percentage points)", ascending=True)
+            gap_fig = go.Figure(
+                go.Bar(
+                    x=gap_data["Gap (percentage points)"],
+                    y=gap_data["Attribute"],
+                    orientation="h",
+                    marker={"color": "#a78bfa"},
+                    hovertemplate="%{y}<br>Gap: %{x:.2f} pp<extra></extra>",
+                )
+            )
+            gap_fig.update_layout(
+                title=f"{selected_gap.replace('_', ' ').title()} gap",
+                xaxis_title="Maximum − minimum (percentage points)",
+                yaxis_title="",
+                xaxis={"rangemode": "tozero"},
+            )
+            style_plotly_figure(gap_fig, height=280)
+            st.plotly_chart(gap_fig, use_container_width=True, config={"displayModeBar": False})
+            with st.expander("Fairness summary table"):
+                st.dataframe(current_fairness, use_container_width=True, hide_index=True)
+
+    with st.expander("Earlier baseline experiments · separate model run"):
         st.caption(
             "The following reports belong to the earlier enriched Logistic Regression "
             "baseline and should not be presented as metrics for the advanced benchmark model."
@@ -905,7 +1234,6 @@ elif page == "Model Performance":
                     index="threshold", columns="model", values=metric
                 )
                 st.line_chart(chart_data)
-
 
 
 # ============================================================
