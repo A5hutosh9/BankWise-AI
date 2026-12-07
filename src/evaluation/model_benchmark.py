@@ -122,7 +122,7 @@ def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
     )
 
 
-def build_candidates(X: pd.DataFrame) -> dict[str, Pipeline]:
+def build_candidates(X: pd.DataFrame, seed: int = RANDOM_STATE) -> dict[str, Pipeline]:
     """Return fixed candidate pipelines; all preprocessing stays inside CV folds."""
     classifier_candidates = {
         "logistic_regression": LogisticRegression(
@@ -131,7 +131,7 @@ def build_candidates(X: pd.DataFrame) -> dict[str, Pipeline]:
             max_iter=2000,
             tol=1e-3,
             class_weight="balanced",
-            random_state=RANDOM_STATE,
+            random_state=seed,
         ),
         "random_forest": RandomForestClassifier(
             n_estimators=200,
@@ -487,7 +487,7 @@ def main() -> None:
     y_cv = y.iloc[cv_idx]
     print(f"Running {args.cv_folds}-fold CV on {len(cv_idx):,} development rows.")
 
-    candidates = build_candidates(X_cv)
+    candidates = build_candidates(X_cv, seed=args.seed)
     splitter = StratifiedKFold(
         n_splits=args.cv_folds, shuffle=True, random_state=args.seed
     )
@@ -529,7 +529,7 @@ def main() -> None:
     leaderboard_df.to_csv(REPORT_DIR / "benchmark_cv_leaderboard.csv", index=False)
     print(f"\nSelected candidate by mean CV Average Precision: {selected_name}")
 
-    selected_estimator = build_candidates(X_dev)[selected_name]
+    selected_estimator = build_candidates(X_dev, seed=args.seed)[selected_name]
     calibration_cv = StratifiedKFold(
         n_splits=args.calibration_folds,
         shuffle=True,
