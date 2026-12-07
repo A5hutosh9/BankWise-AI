@@ -1,7 +1,7 @@
 # BankWise-AI Model Card
 
-**Model:** Calibrated Logistic Regression (advanced benchmark)  
-**Version:** Local benchmark run, seed 42  
+**Model:** Calibrated LightGBM (expanded five-candidate benchmark)  
+**Version:** Local benchmark run, seed 20261207  
 **Project type:** Educational and portfolio decision-support prototype  
 **Status:** Research use only; not approved for lending decisions
 
@@ -17,7 +17,7 @@ It is not a credit bureau score, loan-approval predictor, production underwritin
 - Training target: TARGET, the recorded payment-difficulty outcome.
 - The target is **not** a historical loan-approval label.
 - Advanced benchmark feature count: 390.
-- The benchmark metadata records a stratified 70% development / 15% validation / 15% final-test split with seed 42.
+- The latest expanded benchmark records a stratified 70% development / 15% validation / 15% final-test split with seed 20261207.
 - Five-fold candidate cross-validation uses up to 100,000 development rows.
 - Applicant-level datasets, model artifacts and generated prediction reports remain local and are excluded from the public repository.
 
@@ -25,28 +25,33 @@ The data reflects a historical lending context and should not be assumed represe
 
 ## Model selection and evaluation
 
-The original published seed-42 benchmark compared Logistic Regression, Random Forest and Gradient Boosting and selected Logistic Regression by development-only five-fold mean Average Precision. The expanded benchmark code now compares Logistic Regression, Random Forest, Extra Trees, classic Gradient Boosting and LightGBM, with Average Precision primary and ROC-AUC as a tie-breaker. The expanded candidate set has not yet been run against the private enriched dataset in this revision, so the published metrics below remain the earlier three-candidate benchmark and must not be attributed to LightGBM or Extra Trees. The selected candidate is calibrated with sigmoid calibration fitted within the development partition. The validation partition selects the F2-maximizing threshold. The final partition is reserved for evaluation after those choices.
+Five candidates were compared using 5-fold stratified cross-validation on 100,000 development rows. LightGBM ranked first by mean Average Precision (0.2590) and ROC-AUC (0.7716), ahead of Logistic Regression, Random Forest, Gradient Boosting and Extra Trees. The selected LightGBM model was calibrated with sigmoid calibration fitted within the development partition. The validation partition selected the F2-maximizing threshold. The final partition was evaluated after those choices. This is a single-seed comparison, not proof that LightGBM will generalize better to other datasets or time periods.
 
-Latest locally reported final-test results:
+Latest locally reported final-test results (seed 20261207):
 
 | Metric | Result |
 |---|---:|
 | Rows | 46,127 |
 | Event rate | 8.07% |
-| ROC-AUC | 0.7712 |
-| Average Precision | 0.2535 |
-| Brier score | 0.06725 |
-| Log loss | 0.24282 |
-| Selected threshold | 0.08085 |
-| Precision at threshold | 17.10% |
-| Recall at threshold | 70.68% |
-| Risk-flag rate | 33.36% |
+| ROC-AUC | 0.7746 |
+| Average Precision | 0.2688 |
+| Brier score | 0.06663 |
+| Log loss | 0.24096 |
+| 10-bin ECE | 0.00392 |
+| Maximum 10-bin calibration gap | 0.00853 |
+| Selected threshold | 0.08835 |
+| Precision at threshold | 18.76% |
+| Recall at threshold | 65.60% |
+| F2 | 0.4376 |
+| Risk-flag rate | 28.22% |
 
-These results are conditional on one dataset and one fixed split. Reusing the same seed-42 holdout for additional tuning does not create a new independent test. External or temporal validation is still required.
+At the top 10% of the ranking, precision was 28.85%, recall capture was 35.74%, and lift was 3.57×. These are ranking diagnostics, not operational lending policy.
+
+These results are conditional on one dataset and one fixed split. The new seed provides a different holdout from the earlier seed-42 experiment, but it is not external or temporal validation.
 
 ## Operating-point interpretation
 
-The validation threshold maximizes F2, which weights recall more heavily than precision. At the final-test threshold, the model flags approximately one-third of cases, while precision is approximately 17.1%. Many flagged cases are therefore false positives. This threshold is a research operating point, not an approval or rejection cutoff.
+The validation threshold maximizes F2, which weights recall more heavily than precision. At the final-test threshold, the model flags approximately 28.2% of cases, while precision is approximately 18.8%. Many flagged cases are therefore false positives. This threshold is a research operating point, not an approval or rejection cutoff.
 
 ## Fairness and subgroup evaluation
 
@@ -65,7 +70,7 @@ The live applicant SHAP workflow supports linear and tree-based benchmark candid
 - A sensitive feature's removal does not remove proxy information.
 - Aggregate calibration does not guarantee calibration for every subgroup or probability range.
 - The selected threshold reflects an F2 objective, not lender costs or policy.
-- The expanded five-candidate benchmark has not been independently rerun in this revision; candidate additions are methodological changes, not evidence of improved test performance.
+- The expanded five-candidate benchmark was run on one new seed-20261207 split; it remains an internal same-dataset evaluation, not independent external validation.
 - The affordability calculator excludes living costs, fees, insurance, taxes, variable rates and income volatility.
 - Synthetic portfolio-demo outputs are heuristic scenario indicators; no trained model is run in demo mode.
 - No live credit-bureau, identity-verification, fraud, income-verification or banking integrations are provided.
