@@ -47,12 +47,24 @@ python -m pytest -q
 ## Run advanced benchmark
 
 ~~~powershell
-python -m src.evaluation.model_benchmark --cv-folds 5 --cv-sample-rows 100000
+python -m src.evaluation.model_benchmark --cv-folds 5 --cv-sample-rows 100000 --seed 20261207 --force-final-test
 ~~~
 
 The default workflow creates development, validation and final-test partitions of approximately 70%, 15% and 15%. Cross-validation and model selection use development data only; the validation partition selects the F2 threshold; the final test partition is evaluated after selection.
 
-For a larger cross-validation sample, use the command option --cv-sample-rows 0 to use all development rows. This can substantially increase runtime and memory use. The script refuses to overwrite existing final-test results unless --force-final-test is provided. Do not use that flag to repeatedly tune against the same final test set; reserve a new independent holdout for a new final performance claim.
+For a larger cross-validation sample, use the command option --cv-sample-rows 0 to use all development rows. This can substantially increase runtime and memory use. The command above uses a new split seed because the previous seed-42 holdout has already been inspected. The --force-final-test flag overwrites local benchmark reports and the calibrated model artifact; preserve copies first when you need the prior run. Do not tune against the newly produced final-test results. External or temporal validation is still required before making broader performance claims.
+
+The expanded benchmark compares Logistic Regression, Random Forest, Extra Trees, classic Gradient Boosting and LightGBM. Average Precision is the primary selection metric; ROC-AUC is a secondary metric and tie-breaker. It also writes calibration-bin reports, expected calibration error, maximum calibration gap and ranking precision/recall-capture/lift at the top 5%, 10% and 20%.
+
+Install the added dependencies through requirements.txt. For your local Python 3.13 environment, the project includes LightGBM and SHAP compatibility constraints and CI now tests Python 3.13 as well as 3.11 and 3.12.
+
+## Run offline feature drift monitoring
+
+~~~powershell
+python -m src.evaluation.feature_drift
+~~~
+
+The script compares local enriched training and test feature distributions, excludes ID and target columns, and writes reports/feature_drift_summary.csv. The report contains only aggregate feature statistics and stays local. PSI bands are screening heuristics, not evidence of model degradation or an automatic retraining trigger.
 
 ## Run Streamlit
 
