@@ -56,7 +56,7 @@ The earlier fairness ablation demonstrates trade-offs: removing CODE_GENDER redu
 
 ## Explainability
 
-The live applicant SHAP workflow supports linear and tree-based benchmark candidates. Linear SHAP contributions are additive in raw decision-score space; TreeSHAP contributions are calculated in positive-class probability space. Background rows are sampled only from the development partition, using the benchmark seed recorded in local metadata. Saved global SHAP plots and precomputed example explanations belong to the earlier enriched Logistic Regression workflow unless regenerated. Explanations are model attributions, not causal explanations or proof that a feature caused an outcome.
+The live applicant SHAP workflow supports linear and tree-based benchmark candidates. Linear SHAP contributions are additive in raw decision-score space; TreeSHAP contributions are calculated in the underlying tree estimator's pre-calibration positive-class probability space. They do not explain the post-calibration probability directly. Background rows are sampled only from the development partition, using the benchmark seed recorded in local metadata. Saved global SHAP plots and precomputed example explanations belong to the earlier enriched Logistic Regression workflow unless regenerated. Explanations are model attributions, not causal explanations or proof that a feature caused an outcome.
 
 ## Limitations and risks
 
