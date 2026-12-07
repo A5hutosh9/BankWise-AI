@@ -59,6 +59,25 @@ def test_expanded_benchmark_contains_linear_and_tree_candidates():
     )
 
 
+def test_lightgbm_candidate_fits_sparse_one_hot_pipeline():
+    rng = np.random.default_rng(17)
+    rows = 240
+    features = pd.DataFrame({
+        "income": rng.normal(50000, 12000, size=rows),
+        "region": np.where(np.arange(rows) % 3 == 0, "A", "B"),
+    })
+    labels = ((features["income"] > 51000) | (features["region"] == "A")).astype(int)
+
+    model = build_candidates(features, seed=19)["lightgbm"]
+    model.set_params(classifier__n_estimators=12, classifier__min_child_samples=10)
+    model.fit(features, labels)
+
+    probabilities = model.predict_proba(features.iloc[:8])[:, 1]
+    assert probabilities.shape == (8,)
+    assert np.isfinite(probabilities).all()
+    assert ((probabilities >= 0) & (probabilities <= 1)).all()
+
+
 def test_calibration_bins_are_equal_frequency_and_have_intervals():
     labels = np.array([0, 0, 1, 0, 1, 1, 0, 1])
     probabilities = np.array([0.05, 0.1, 0.2, 0.3, 0.6, 0.7, 0.8, 0.9])
