@@ -191,24 +191,26 @@ readiness. Also read the
 [Portfolio Demo Guide](docs/PORTFOLIO_DEMO.md), and
 [Architecture Overview](docs/ARCHITECTURE.md).
 
-## Previously published benchmark results (seed 42)
+## Latest expanded benchmark results (seed 20261207)
 
-These metrics are from the earlier three-candidate benchmark, before Extra Trees
-and LightGBM were added. They are retained as a reproducible historical reference;
-they are not results for the expanded five-candidate benchmark. The previous run
-selected Logistic Regression using five-fold development cross-validation Average Precision. Its final 46,127-row holdout
-reported ROC-AUC **0.7712**, Average Precision **0.2535**, Brier score
-**0.06725**, and Log Loss **0.24282**. At the validation-selected F2 threshold
-of **0.08085**, final-test precision was **17.10%**, recall **70.68%**, and
-the risk-flag rate **33.36%**.
+The five-candidate development cross-validation selected **LightGBM** by mean
+Average Precision. The final 46,127-row holdout reported ROC-AUC **0.7746**,
+Average Precision **0.2688**, Brier score **0.06663**, Log Loss **0.24096**,
+and 10-bin Expected Calibration Error **0.00392**.
 
-The threshold is a research screening point, not an approval/rejection cutoff.
-The precision and false-positive count mean the flagged cases require careful
-human assessment. See the model card and benchmark report for interpretation
-and limitations. These results are specific to the Home Credit dataset and
-fixed seed-42 split; they are not external validation. Run the expanded benchmark
-locally using the command in docs/MODEL_BENCHMARK.md before making claims about
-the newly added candidates.
+At the validation-selected F2 threshold of **0.08835**, final-test precision
+was **18.76%**, recall **65.60%**, F2 **0.4376**, and the risk-flag rate
+**28.22%**. Precision at the top 10% of the ranking was **28.85%**, capturing
+**35.74%** of recorded positive cases (3.57× lift over prevalence).
+
+These are results from one internal Home Credit split (seed 20261207), not
+external or temporal validation. Most flagged examples remain false positives;
+a risk flag is not a rejection. The previous seed-42 three-model benchmark is
+superseded as the latest run but remains in Git history.
+
+Current seed-20261207 fairness group reports remain local. The published
+aggregate summary deliberately does not reuse seed-42 subgroup gaps as if they
+described the new model. See the Model Card and Model Benchmark guide.
 
 ## Development roadmap
 
