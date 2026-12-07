@@ -228,7 +228,7 @@ described the new model. See the Model Card and Model Benchmark guide.
 - [x] Add active-model artifact precedence, metadata-based feature alignment and explicit report provenance.
 - [x] Add model card and architecture documentation.
 - [x] Run the advanced benchmark locally on the private enriched dataset and review final-test results.
-- [ ] Run the expanded five-candidate benchmark locally and review its newly generated metrics (the public seed-42 metrics above are from the earlier three-candidate comparison).
+- [x] Run the expanded five-candidate benchmark locally and publish aggregate LightGBM results for seed 20261207.
 - [ ] Validate results on an external or temporally separate dataset.
 - [x] Add an offline PSI feature-drift diagnostic and reliability/top-k evaluation outputs.
 - [ ] Add authentication, live monitoring, model-version controls and deployment security before any public hosting.
