@@ -30,6 +30,17 @@ def test_shifted_numeric_distribution_is_detected():
     assert report.loc[0, "monitoring_band"] == "HIGH"
 
 
+def test_value_psi_and_missingness_psi_are_separated():
+    reference = pd.DataFrame({"income": [10.0, 20.0, 30.0, 40.0] * 25})
+    current = pd.DataFrame({"income": [10.0, 20.0, 30.0, 40.0] * 10 + [np.nan] * 60})
+
+    report = calculate_feature_drift(reference, current, n_bins=4)
+
+    assert report.loc[0, "psi_missingness"] > 0.5
+    assert report.loc[0, "psi_value_distribution"] < 1e-10
+    assert report.loc[0, "psi"] > 0.5
+
+
 def test_unseen_categories_and_missingness_are_detected():
     reference = pd.DataFrame({"employment": ["A"] * 80 + ["B"] * 20})
     current = pd.DataFrame({"employment": ["C"] * 75 + [None] * 25})
