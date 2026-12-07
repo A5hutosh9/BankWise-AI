@@ -250,7 +250,7 @@ def explain_applicant(
                 data=background_transformed,
                 model_output="probability",
             )
-            output_scale = "positive-class probability"
+            output_scale = "pre-calibration positive-class probability"
         else:
             raise TypeError(
                 f"SHAP support is not configured for {type(classifier).__name__}."
