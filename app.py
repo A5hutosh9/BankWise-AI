@@ -583,8 +583,10 @@ if page == "Overview":
     card_cols = st.columns(2)
     cards = [
         ("Multi-table credit features", "Combines applicant, bureau, previous-loan and repayment-history information into a structured feature set."),
-        ("Calibrated risk modelling", "Compares linear and tree-based candidates including Extra Trees and LightGBM using development-only cross-validation."),
-        ("Explainability and fairness", "Uses SHAP and subgroup diagnostics to inspect model behaviour and expose trade-offs."),
+        ("Expanded model benchmarking", "Compares Logistic Regression, Random Forest, Extra Trees, Gradient Boosting and LightGBM using development-only cross-validation."),
+        ("Probability reliability", "Adds calibration bins, ECE, confidence intervals, Brier score and Log Loss to inspect probability quality."),
+        ("Explainability and fairness", "Uses model-aware SHAP and subgroup diagnostics to inspect behaviour and expose metric trade-offs."),
+        ("Population-shift diagnostics", "Compares enriched train/test feature distributions with PSI and missingness movement."),
         ("Affordability and human review", "Calculates EMI, DTI and disposable income, with explicit review-oriented safeguards."),
     ]
     for index, (title, description) in enumerate(cards):
