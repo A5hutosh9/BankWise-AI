@@ -195,6 +195,41 @@ st.markdown(
         font-weight: 650;
     }
 
+    [data-testid="stDataFrame"] {
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    [data-testid="stForm"] {
+        background: rgba(17, 29, 47, 0.48);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 14px;
+        padding: 18px 20px;
+    }
+
+    [data-testid="stExpander"] {
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 12px;
+        background: rgba(15, 23, 42, 0.35);
+    }
+
+    [data-baseweb="input"], [data-baseweb="select"] {
+        border-radius: 9px;
+    }
+
+    [data-testid="stSlider"] [role="slider"] {
+        box-shadow: 0 0 0 4px rgba(96, 165, 250, 0.12);
+    }
+
+    hr {
+        border-color: rgba(148, 163, 184, 0.15);
+    }
+
+    h1, h2, h3 {
+        letter-spacing: -0.025em;
+    }
+
     [data-testid="stSidebar"] {
         background-color: #111827;
     }
@@ -290,15 +325,17 @@ def show_missing_report(filename):
 def show_page_header(title, description):
 
     st.markdown(
+        '<div class="section-kicker">BANKWISE-AI / WORKSPACE</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
         f'<div class="main-title">{title}</div>',
         unsafe_allow_html=True,
     )
-
     st.markdown(
         f'<div class="subtitle">{description}</div>',
         unsafe_allow_html=True,
     )
-
     st.divider()
 
 
@@ -385,6 +422,7 @@ with st.sidebar:
             "Portfolio Demo",
             "Applicant Assessment",
             "Model Performance",
+            "Data Drift",
             "Fairness & Calibration",
             "Explainable AI",
             "Affordability & Human Review",
@@ -399,7 +437,7 @@ with st.sidebar:
 
     st.caption("Baseline: Calibrated Logistic Regression")
 
-    st.caption("Advanced candidates: Logistic, Random Forest, Gradient Boosting")
+    st.caption("Candidates: Logistic, Random Forest, Extra Trees, Gradient Boosting, LightGBM")
 
     st.caption("Benchmark split: 70/15/15")
 
@@ -539,7 +577,7 @@ if page == "Overview":
     card_cols = st.columns(2)
     cards = [
         ("Multi-table credit features", "Combines applicant, bureau, previous-loan and repayment-history information into a structured feature set."),
-        ("Calibrated risk modelling", "Compares Logistic Regression, Random Forest and Gradient Boosting with development-only model selection."),
+        ("Calibrated risk modelling", "Compares linear and tree-based candidates including Extra Trees and LightGBM using development-only cross-validation."),
         ("Explainability and fairness", "Uses SHAP and subgroup diagnostics to inspect model behaviour and expose trade-offs."),
         ("Affordability and human review", "Calculates EMI, DTI and disposable income, with explicit review-oriented safeguards."),
     ]
@@ -802,31 +840,78 @@ elif page == "Applicant Assessment":
                 else:
                     probability = float(model.predict_proba(applicant)[0, 1])
 
+                    model_metadata = read_model_metadata(ACTIVE_MODEL_INFO)
+                    research_threshold = model_metadata.get("selected_threshold")
+
                     st.divider()
-                    st.markdown("### Assessment Result")
+                    st.markdown('<div class="section-kicker">INDIVIDUAL MODEL OUTPUT</div>', unsafe_allow_html=True)
+                    st.markdown("### Applicant assessment")
 
-                    col1, col2 = st.columns(2)
-                    col1.metric(
-                        "Payment-Difficulty Probability",
-                        f"{probability:.2%}",
+                    gauge_col, context_col = st.columns([1.05, 1])
+                    with gauge_col:
+                        gauge = go.Figure(
+                            go.Indicator(
+                                mode="gauge+number",
+                                value=probability * 100.0,
+                                number={"suffix": "%", "font": {"size": 38, "color": "#f8fafc"}},
+                                title={"text": "Recorded payment-difficulty estimate"},
+                                gauge={
+                                    "axis": {"range": [0, 100], "ticksuffix": "%", "tickcolor": "#94a3b8"},
+                                    "bar": {"color": "#38bdf8", "thickness": 0.25},
+                                    "bgcolor": "rgba(15, 23, 42, 0.3)",
+                                    "bordercolor": "rgba(148, 163, 184, 0.2)",
+                                    "steps": [{"range": [0, 100], "color": "rgba(51, 65, 85, 0.38)"}],
+                                },
+                            )
+                        )
+                        gauge.update_layout(
+                            template="plotly_dark",
+                            height=260,
+                            paper_bgcolor="rgba(0,0,0,0)",
+                            margin={"l": 28, "r": 28, "t": 48, "b": 8},
+                        )
+                        st.plotly_chart(gauge, use_container_width=True, config={"displayModeBar": False})
+                    with context_col:
+                        st.metric("Applicant record", str(applicant_id))
+                        st.metric("Active model", ACTIVE_MODEL_INFO.label)
+                        if research_threshold is not None:
+                            st.metric(
+                                "Validation-selected research threshold",
+                                f"{float(research_threshold):.2%}",
+                                delta=f"{probability - float(research_threshold):+.2%} vs threshold",
+                            )
+                        else:
+                            st.metric("Model feature count", f"{expected_features:,}")
+                        st.caption(
+                            "The threshold is an experimental screening operating point, "
+                            "not a loan approval or rejection cutoff."
+                        )
+
+                    st.info(
+                        "This is an estimate of the Home Credit dataset's recorded "
+                        "payment-difficulty outcome. It is not a loan approval probability."
                     )
-                    col2.metric("Applicant ID", str(applicant_id))
 
-                    st.progress(min(max(probability, 0.0), 1.0))
-
-                    st.caption(
-                        "This estimates the dataset's recorded "
-                        "payment-difficulty outcome. It is not a "
-                        "loan approval probability."
-                    )
-
-                    st.markdown("### Applicant Feature Information")
+                    st.markdown("### Applicant snapshot")
+                    snapshot_fields = [
+                        ("Annual income", "AMT_INCOME_TOTAL"),
+                        ("Credit amount", "AMT_CREDIT"),
+                        ("Annual annuity", "AMT_ANNUITY"),
+                        ("Goods price", "AMT_GOODS_PRICE"),
+                    ]
+                    present_snapshot = [
+                        (label, field) for label, field in snapshot_fields
+                        if field in applicant.columns
+                    ]
+                    snapshot_cols = st.columns(max(1, len(present_snapshot)))
+                    for column, (label, field) in zip(snapshot_cols, present_snapshot):
+                        value = pd.to_numeric(applicant.iloc[0][field], errors="coerce")
+                        column.metric(
+                            label,
+                            f"₹{value:,.0f}" if pd.notna(value) else "Not available",
+                        )
 
                     display_fields = [
-                        "AMT_INCOME_TOTAL",
-                        "AMT_CREDIT",
-                        "AMT_ANNUITY",
-                        "AMT_GOODS_PRICE",
                         "DAYS_BIRTH",
                         "NAME_EDUCATION_TYPE",
                         "OCCUPATION_TYPE",
@@ -837,19 +922,26 @@ elif page == "Applicant Assessment":
                         column for column in display_fields
                         if column in applicant.columns
                     ]
-                    details = applicant[present_fields].T.reset_index()
-                    details.columns = ["Feature", "Value"]
-                    st.dataframe(
-                        details,
-                        use_container_width=True,
-                        hide_index=True,
-                    )
+                    if present_fields:
+                        with st.expander("Additional applicant attributes"):
+                            details = applicant[present_fields].T.reset_index()
+                            details.columns = ["Feature", "Value"]
+                            st.dataframe(
+                                details,
+                                use_container_width=True,
+                                hide_index=True,
+                            )
 
                     st.divider()
-                    st.markdown("### Applicant-Specific SHAP Explanation")
-
-                    if st.button(
-                        "Generate SHAP Explanation",
+                    st.markdown("### Applicant-specific model explanation")
+                    if ACTIVE_MODEL_INFO.source != "final_benchmark":
+                        st.info(
+                            "Live SHAP is aligned to the advanced benchmark's development "
+                            "partition. It is disabled for the legacy fallback artifact "
+                            "to avoid using an unrelated explanation background."
+                        )
+                    elif st.button(
+                        "Generate SHAP explanation",
                         key=f"live_shap_{applicant_id}",
                         type="primary",
                         use_container_width=True,
@@ -880,7 +972,7 @@ elif page == "Applicant Assessment":
                     )
 
                     if shap_features is not None:
-                        st.markdown("#### Features pushing the score higher")
+                        st.markdown("#### Features increasing the model output")
                         positive = shap_features[
                             shap_features["mean_shap_contribution"] > 0
                         ].head(10)
@@ -896,7 +988,7 @@ elif page == "Applicant Assessment":
                         else:
                             st.info("No positive contributions found.")
 
-                        st.markdown("#### Features pushing the score lower")
+                        st.markdown("#### Features decreasing the model output")
                         negative = shap_features[
                             shap_features["mean_shap_contribution"] < 0
                         ].head(10)
@@ -922,9 +1014,10 @@ elif page == "Applicant Assessment":
                         st.caption(
                             f"Contributions are averaged across "
                             f"{shap_result.get('ensemble_members', 'the available')} "
-                            f"underlying logistic model member(s). They explain "
-                            f"the raw logistic decision score, not direct changes "
-                            f"in calibrated probability, and do not establish causation."
+                            f"underlying model member(s). They are additive in "
+                            f"{shap_result.get('output_scale', 'the model output')} "
+                            f"space and are not causal explanations. Probability-space "
+                            f"contributions are not guarantees of real-world default risk."
                         )
 
         except FileNotFoundError as error:
@@ -992,6 +1085,37 @@ elif page == "Model Performance":
         operating[2].metric("Recall", f"{metrics.get('recall', float('nan')):.2%}")
         operating[3].metric("F2 score", f"{metrics.get('f2_score', float('nan')):.3f}")
         operating[4].metric("Risk-flag rate", f"{metrics.get('risk_flag_rate', float('nan')):.2%}")
+
+        reliability_metrics = st.columns(2)
+        reliability_metrics[0].metric(
+            "Equal-frequency ECE · 10 bins",
+            f"{metrics['equal_frequency_ece_10_bin']:.4f}"
+            if "equal_frequency_ece_10_bin" in metrics else "Available after rerun",
+        )
+        reliability_metrics[1].metric(
+            "Maximum bin calibration gap",
+            f"{metrics['max_calibration_gap_10_bin']:.4f}"
+            if "max_calibration_gap_10_bin" in metrics else "Available after rerun",
+        )
+
+        ranking_fields = [
+            ("Top 5% precision", "precision_at_top_5_pct"),
+            ("Top 10% precision", "precision_at_top_10_pct"),
+            ("Top 20% recall captured", "recall_capture_at_top_20_pct"),
+            ("Top 10% lift", "lift_at_top_10_pct"),
+        ]
+        available_ranking = [
+            (label, key) for label, key in ranking_fields if key in metrics
+        ]
+        if available_ranking:
+            st.markdown("#### Ranked review capacity")
+            st.caption(
+                "How many recorded positive cases appear near the top of the model ranking. "
+                "These ranking diagnostics do not create an approval or rejection policy."
+            )
+            ranking_cols = st.columns(len(available_ranking))
+            for column, (label, key) in zip(ranking_cols, available_ranking):
+                column.metric(label, f"{float(metrics[key]):.2%}" if "lift" not in key else f"{float(metrics[key]):.2f}×")
 
         counts = operating_point_counts(metrics)
         st.caption(
@@ -1067,6 +1191,62 @@ elif page == "Model Performance":
                     f"{int(split.get('cv_rows', 0)):,} development rows · "
                     f"{split.get('feature_count', '—')} model features"
                 )
+
+        calibration_bins_report = load_report("final_benchmark_calibration_bins.csv")
+        if calibration_bins_report is not None and {
+            "mean_predicted_probability", "observed_event_rate",
+            "observed_rate_lower_95", "observed_rate_upper_95"
+        }.issubset(calibration_bins_report.columns):
+            st.divider()
+            st.markdown("### Final-test probability reliability")
+            st.caption(
+                "Equal-frequency bins compare mean predicted probability with the observed "
+                "event rate. Error bars show Wilson 95% intervals for the observed bin rate."
+            )
+            reliability_fig = go.Figure()
+            reliability_fig.add_trace(
+                go.Scatter(
+                    x=calibration_bins_report["mean_predicted_probability"],
+                    y=calibration_bins_report["observed_event_rate"],
+                    mode="markers+lines",
+                    name="Observed event rate",
+                    error_y={
+                        "type": "data",
+                        "symmetric": False,
+                        "array": (
+                            calibration_bins_report["observed_rate_upper_95"]
+                            - calibration_bins_report["observed_event_rate"]
+                        ).clip(lower=0).tolist(),
+                        "arrayminus": (
+                            calibration_bins_report["observed_event_rate"]
+                            - calibration_bins_report["observed_rate_lower_95"]
+                        ).clip(lower=0).tolist(),
+                    },
+                    line={"width": 2.5, "color": "#38bdf8"},
+                    marker={"size": 8},
+                )
+            )
+            reliability_fig.add_trace(
+                go.Scatter(
+                    x=[0, 1], y=[0, 1], mode="lines",
+                    name="Perfect reliability",
+                    line={"dash": "dash", "color": "#94a3b8"},
+                )
+            )
+            reliability_fig.update_layout(
+                title="Predicted probability vs observed frequency",
+                xaxis_title="Mean predicted probability",
+                yaxis_title="Observed event rate",
+                xaxis={"range": [0, 1]},
+                yaxis={"range": [0, 1]},
+            )
+            style_plotly_figure(reliability_fig, height=360)
+            st.plotly_chart(reliability_fig, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.info(
+                "The reliability diagram is generated by the expanded local benchmark. "
+                "It will appear here after that benchmark is run."
+            )
 
         st.divider()
         st.markdown("### Cross-validation candidate leaderboard")
@@ -1237,7 +1417,85 @@ elif page == "Model Performance":
 
 
 # ============================================================
-# PAGE 4: FAIRNESS AND CALIBRATION
+# PAGE 4: DATA DRIFT
+# ============================================================
+
+elif page == "Data Drift":
+
+    show_page_header(
+        "Data Drift Monitoring",
+        "Compare feature distributions between the local enriched training and test tables",
+    )
+
+    st.warning(
+        "This is an offline population-stability diagnostic. PSI bands are "
+        "screening heuristics, not proof of model degradation or production monitoring."
+    )
+    drift_report = load_report("feature_drift_summary.csv")
+    if drift_report is None or drift_report.empty:
+        st.info(
+            "No local drift report was found. This page does not read or upload "
+            "applicant data. Generate the report locally with:"
+        )
+        st.code("python -m src.evaluation.feature_drift", language="powershell")
+        st.caption(
+            "The script compares application_train_enriched.csv with "
+            "application_test_enriched.csv and writes only a local aggregate report."
+        )
+    else:
+        counts = drift_report["monitoring_band"].value_counts()
+        high = int(counts.get("HIGH", 0))
+        moderate = int(counts.get("MODERATE", 0))
+        low = int(counts.get("LOW", 0))
+        summaries = st.columns(3)
+        summaries[0].metric("High PSI features", f"{high:,}")
+        summaries[1].metric("Moderate PSI features", f"{moderate:,}")
+        summaries[2].metric("Low PSI features", f"{low:,}")
+
+        top_drift = drift_report.head(20).copy()
+        st.markdown("### Features with the largest population shifts")
+        drift_fig = go.Figure(
+            go.Bar(
+                x=top_drift["psi"],
+                y=top_drift["feature"],
+                orientation="h",
+                marker={"color": "#38bdf8"},
+                hovertemplate="%{y}<br>PSI: %{x:.4f}<extra></extra>",
+            )
+        )
+        drift_fig.update_layout(
+            title="Top 20 feature PSI values",
+            xaxis_title="Population Stability Index",
+            yaxis_title="",
+            yaxis={"rangemode": "tozero"},
+        )
+        style_plotly_figure(drift_fig, height=max(360, 22 * len(top_drift)))
+        st.plotly_chart(drift_fig, use_container_width=True, config={"displayModeBar": False})
+
+        attribute_type = st.selectbox(
+            "Filter feature type",
+            ["All", "numeric", "categorical"],
+            key="drift_feature_type",
+        )
+        selected_drift = (
+            drift_report
+            if attribute_type == "All"
+            else drift_report[drift_report["feature_type"] == attribute_type]
+        )
+        st.dataframe(
+            selected_drift.head(100),
+            use_container_width=True,
+            hide_index=True,
+        )
+        st.caption(
+            "PSI < 0.10 is labelled LOW, 0.10–0.25 MODERATE, and ≥ 0.25 HIGH "
+            "in this project monitor. Review the feature definition, missingness, "
+            "data pipeline and model performance before taking action."
+        )
+
+
+# ============================================================
+# PAGE 5: FAIRNESS AND CALIBRATION
 # ============================================================
 
 elif page == "Fairness & Calibration":
@@ -1260,11 +1518,49 @@ elif page == "Fairness & Calibration":
             "its final-test partition. Group gaps are descriptive diagnostics, not "
             "fairness certification."
         )
-        st.dataframe(
-            current_fairness_summary,
-            use_container_width=True,
-            hide_index=True,
-        )
+        metric_options = list(current_fairness_summary["metric"].dropna().unique())
+        if metric_options:
+            preferred_metric = "risk_flag_rate" if "risk_flag_rate" in metric_options else metric_options[0]
+            selected_metric = st.selectbox(
+                "Subgroup disparity metric",
+                metric_options,
+                index=metric_options.index(preferred_metric),
+                key="fairness_dashboard_metric",
+            )
+            chart_data = current_fairness_summary[
+                current_fairness_summary["metric"] == selected_metric
+            ].copy()
+            chart_data["Attribute"] = (
+                chart_data["attribute"].astype(str)
+                .str.replace("_", " ", regex=False).str.title()
+            )
+            chart_data["Gap (pp)"] = (
+                chart_data["disparity_gap_max_minus_min"] * 100.0
+            )
+            chart_data = chart_data.sort_values("Gap (pp)", ascending=True)
+            fairness_fig = go.Figure(
+                go.Bar(
+                    x=chart_data["Gap (pp)"],
+                    y=chart_data["Attribute"],
+                    orientation="h",
+                    marker={"color": "#a78bfa"},
+                    hovertemplate="%{y}<br>Maximum-minus-minimum gap: %{x:.2f} pp<extra></extra>",
+                )
+            )
+            fairness_fig.update_layout(
+                title=f"{selected_metric.replace('_', ' ').title()} · group gap",
+                xaxis_title="Maximum − minimum (percentage points)",
+                yaxis_title="",
+                xaxis={"rangemode": "tozero"},
+            )
+            style_plotly_figure(fairness_fig, height=300)
+            st.plotly_chart(fairness_fig, use_container_width=True, config={"displayModeBar": False})
+        with st.expander("Full subgroup disparity summary"):
+            st.dataframe(
+                current_fairness_summary,
+                use_container_width=True,
+                hide_index=True,
+            )
         if current_group_metrics is not None:
             with st.expander("Current benchmark group-level metrics and sample counts"):
                 st.dataframe(
