@@ -539,9 +539,9 @@ if page == "Overview":
     if leaderboard is not None and not leaderboard.empty and "average_precision_mean" in leaderboard:
         if not report_file("benchmark_cv_leaderboard.csv").exists():
             st.info(
-                "The public candidate chart is the archived three-model seed-42 benchmark. "
-                "The expanded five-candidate comparison appears after you run the updated "
-                "benchmark locally; the new candidates have not yet been scored on your data."
+                "Showing the published five-candidate benchmark snapshot from seed 20261207. "
+                "Your local CV report takes precedence when available; detailed validation "
+                "curves and subgroup reports remain local-only."
             )
         st.markdown("### Candidate comparison")
         st.caption(
@@ -1264,9 +1264,9 @@ elif page == "Model Performance":
         st.divider()
         if not report_file("benchmark_cv_leaderboard.csv").exists():
             st.info(
-                "This public leaderboard is the archived three-model seed-42 comparison. "
-                "Run the expanded benchmark locally to compare Extra Trees and LightGBM "
-                "alongside the earlier candidates."
+                "This is the published five-candidate seed-20261207 comparison. "
+                "The local CV report takes precedence when available; detailed diagnostics "
+                "remain on the machine that holds the private dataset."
             )
         st.markdown("### Cross-validation candidate leaderboard")
         if leaderboard is not None and not leaderboard.empty and "average_precision_mean" in leaderboard:
@@ -1399,6 +1399,13 @@ elif page == "Model Performance":
             st.plotly_chart(gap_fig, use_container_width=True, config={"displayModeBar": False})
             with st.expander("Fairness summary table"):
                 st.dataframe(current_fairness, use_container_width=True, hide_index=True)
+        else:
+            st.info(
+                "The current seed-20261207 subgroup report is local-only. "
+                "Run the benchmark on the private dataset to generate and inspect "
+                "final_benchmark_fairness_summary.csv. Older seed-42 subgroup gaps "
+                "are intentionally not shown as current results."
+            )
 
     with st.expander("Earlier baseline experiments · separate model run"):
         st.caption(
@@ -1614,6 +1621,12 @@ elif page == "Fairness & Calibration":
                     hide_index=True,
                 )
         st.divider()
+    else:
+        st.info(
+            "No current aggregate subgroup report is published. The local benchmark "
+            "creates final_benchmark_fairness_summary.csv from the private test partition. "
+            "The earlier seed-42 report is not reused as a result for this new model."
+        )
 
     with st.expander("Earlier fairness experiments · baseline model and validation split", expanded=False):
         st.markdown("### Earlier fairness research (separate baseline model and validation split)")
