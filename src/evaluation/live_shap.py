@@ -234,53 +234,51 @@ def explain_applicant(
             preprocessor.transform(applicant)
         )
 
-        # Use an independent masker instead of the
-        # deprecated feature_perturbation argument.
-        masker = shap.maskers.Independent(
-            background_transformed
-        )
+        if hasattr(classifier, "coef_"):
+            # Linear SHAP values are additive in the classifier decision score.
+            masker = shap.maskers.Independent(background_transformed)
+            explainer = shap.LinearExplainer(classifier, masker)
+            output_scale = "raw decision score"
+        elif hasattr(classifier, "feature_importances_"):
+            # Tree SHAP is evaluated in positive-class probability space so
+            # contributions can be interpreted as probability-point changes.
+            explainer = shap.TreeExplainer(
+                classifier,
+                data=background_transformed,
+                model_output="probability",
+            )
+            output_scale = "positive-class probability"
+        else:
+            raise TypeError(
+                f"SHAP support is not configured for {type(classifier).__name__}."
+            )
 
-        explainer = shap.LinearExplainer(
-            classifier,
-            masker,
-        )
-
-        values = explainer.shap_values(
-            applicant_transformed
-        )
-
+        values = explainer.shap_values(applicant_transformed)
         if isinstance(values, list):
             values = values[-1]
-
         values = np.asarray(values)
-
         if values.ndim == 3:
-            values = values[:, :, -1]
-
-        if values.ndim == 2:
+            values = values[0, :, -1]
+        elif values.ndim == 2:
             values = values[0]
-
         if len(values) != len(feature_names):
             raise ValueError(
                 "SHAP values do not match transformed feature names."
             )
 
-        base_value = float(
-            np.asarray(
-                explainer.expected_value
-            ).reshape(-1)[0]
-        )
-
+        expected_values = np.asarray(explainer.expected_value).reshape(-1)
+        base_value = float(expected_values[-1])
         base_values.append(base_value)
 
-        # Mean raw logistic decision score for this member.
-        decision_score = float(
-            classifier.decision_function(
-                applicant_transformed
-            )[0]
-        )
-
-        decision_scores.append(decision_score)
+        if output_scale == "raw decision score":
+            model_output = float(
+                classifier.decision_function(applicant_transformed)[0]
+            )
+        else:
+            model_output = float(
+                classifier.predict_proba(applicant_transformed)[0, 1]
+            )
+        decision_scores.append(model_output)
 
         # Accumulate signed SHAP values.
         for feature, contribution in zip(
@@ -351,4 +349,5 @@ def explain_applicant(
         "mean_decision_score": average_decision_score,
         "additive_score": float(additive_score),
         "ensemble_members": member_count,
+        "output_scale": output_scale,
     }
