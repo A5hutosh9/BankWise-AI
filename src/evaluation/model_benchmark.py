@@ -23,7 +23,8 @@ import numpy as np
 import pandas as pd
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import ExtraTreesClassifier, GradientBoostingClassifier, RandomForestClassifier
+from lightgbm import LGBMClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -53,6 +54,7 @@ SCORING = {
     "roc_auc": "roc_auc",
     "average_precision": "average_precision",
     "neg_brier": "neg_brier_score",
+    "neg_log_loss": "neg_log_loss",
 }
 
 
@@ -121,52 +123,155 @@ def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
 
 
 def build_candidates(X: pd.DataFrame) -> dict[str, Pipeline]:
-    """Return fixed, documented candidate pipelines; no tuning on validation/test."""
-    candidates: dict[str, Pipeline] = {}
-    for name, classifier in [
-        (
-            "logistic_regression",
-            LogisticRegression(
-                C=0.3,
-                solver="saga",
-                max_iter=1600,
-                tol=1e-3,
-                class_weight="balanced",
-                random_state=RANDOM_STATE,
-            ),
+    """Return fixed candidate pipelines; all preprocessing stays inside CV folds."""
+    classifier_candidates = {
+        "logistic_regression": LogisticRegression(
+            C=0.3,
+            solver="saga",
+            max_iter=2000,
+            tol=1e-3,
+            class_weight="balanced",
+            random_state=RANDOM_STATE,
         ),
-        (
-            "random_forest",
-            RandomForestClassifier(
-                n_estimators=160,
-                max_depth=14,
-                min_samples_leaf=40,
-                max_features="sqrt",
-                class_weight="balanced_subsample",
-                n_jobs=-1,
-                random_state=RANDOM_STATE,
-            ),
+        "random_forest": RandomForestClassifier(
+            n_estimators=200,
+            max_depth=14,
+            min_samples_leaf=40,
+            max_features="sqrt",
+            class_weight="balanced_subsample",
+            n_jobs=-1,
+            random_state=RANDOM_STATE,
         ),
-        (
-            "gradient_boosting",
-            GradientBoostingClassifier(
-                n_estimators=80,
-                learning_rate=0.05,
-                max_depth=2,
-                min_samples_leaf=80,
-                subsample=0.8,
-                max_features=0.7,
-                random_state=RANDOM_STATE,
-            ),
+        "extra_trees": ExtraTreesClassifier(
+            n_estimators=240,
+            max_depth=18,
+            min_samples_leaf=35,
+            max_features="sqrt",
+            class_weight="balanced",
+            n_jobs=-1,
+            random_state=RANDOM_STATE,
         ),
-    ]:
-        candidates[name] = Pipeline(
+        "gradient_boosting": GradientBoostingClassifier(
+            n_estimators=100,
+            learning_rate=0.04,
+            max_depth=2,
+            min_samples_leaf=80,
+            subsample=0.8,
+            max_features=0.7,
+            random_state=RANDOM_STATE,
+        ),
+        "lightgbm": LGBMClassifier(
+            objective="binary",
+            n_estimators=350,
+            learning_rate=0.035,
+            num_leaves=31,
+            max_depth=-1,
+            min_child_samples=80,
+            subsample=0.85,
+            subsample_freq=1,
+            colsample_bytree=0.85,
+            reg_alpha=0.1,
+            reg_lambda=2.0,
+            max_bin=127,
+            n_jobs=-1,
+            random_state=RANDOM_STATE,
+            verbosity=-1,
+            force_col_wise=True,
+        ),
+    }
+    return {
+        name: Pipeline(
             steps=[
                 ("preprocessor", build_preprocessor(X)),
                 ("classifier", classifier),
             ]
         )
-    return candidates
+        for name, classifier in classifier_candidates.items()
+    }
+
+
+def calibration_bins(
+    y_true: np.ndarray,
+    probabilities: np.ndarray,
+    n_bins: int = 10,
+) -> pd.DataFrame:
+    """Build equal-frequency reliability bins with Wilson 95% intervals."""
+    y = np.asarray(y_true, dtype=int)
+    p = np.asarray(probabilities, dtype=float)
+    if y.ndim != 1 or p.ndim != 1 or len(y) != len(p) or len(y) == 0:
+        raise ValueError("y_true and probabilities must be non-empty aligned vectors.")
+    if not np.isin(y, [0, 1]).all():
+        raise ValueError("y_true must contain only binary values.")
+    if not np.isfinite(p).all() or ((p < 0) | (p > 1)).any():
+        raise ValueError("probabilities must be finite values between 0 and 1.")
+    if n_bins < 2:
+        raise ValueError("n_bins must be at least 2.")
+
+    ordered_positions = np.argsort(p, kind="mergesort")
+    groups = np.array_split(ordered_positions, min(n_bins, len(y)))
+    rows = []
+    z = 1.959963984540054
+    for bin_number, positions in enumerate(groups, start=1):
+        actual_rate = float(y[positions].mean())
+        predicted_rate = float(p[positions].mean())
+        count = int(len(positions))
+        denominator = 1.0 + (z * z / count)
+        centre = (actual_rate + z * z / (2.0 * count)) / denominator
+        half_width = (
+            z
+            * np.sqrt(
+                actual_rate * (1.0 - actual_rate) / count
+                + z * z / (4.0 * count * count)
+            )
+            / denominator
+        )
+        rows.append(
+            {
+                "bin": bin_number,
+                "sample_count": count,
+                "mean_predicted_probability": predicted_rate,
+                "observed_event_rate": actual_rate,
+                "absolute_gap": abs(actual_rate - predicted_rate),
+                "observed_rate_lower_95": max(0.0, centre - half_width),
+                "observed_rate_upper_95": min(1.0, centre + half_width),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def top_k_ranking_metrics(
+    y_true: np.ndarray,
+    probabilities: np.ndarray,
+    shares: tuple[float, ...] = (0.05, 0.10, 0.20),
+) -> dict[str, float]:
+    """Measure how many recorded positive cases appear near the top of the ranking."""
+    y = np.asarray(y_true, dtype=int)
+    p = np.asarray(probabilities, dtype=float)
+    if y.ndim != 1 or p.ndim != 1 or len(y) != len(p) or len(y) == 0:
+        raise ValueError("y_true and probabilities must be non-empty aligned vectors.")
+    if not np.isfinite(p).all() or ((p < 0) | (p > 1)).any():
+        raise ValueError("probabilities must be finite values between 0 and 1.")
+    if not np.isin(y, [0, 1]).all():
+        raise ValueError("y_true must contain only binary values.")
+    total_positives = int(y.sum())
+    if total_positives == 0:
+        raise ValueError("At least one positive target is required.")
+    ranked = np.argsort(-p, kind="mergesort")
+    prevalence = float(y.mean())
+    results: dict[str, float] = {}
+    for share in shares:
+        if not 0 < share <= 1:
+            raise ValueError("Each top-k share must be greater than 0 and at most 1.")
+        k = max(1, int(np.ceil(len(y) * share)))
+        selected = y[ranked[:k]]
+        precision_at_k = float(selected.mean())
+        recall_capture = float(selected.sum() / total_positives)
+        lift = precision_at_k / prevalence if prevalence > 0 else float("nan")
+        suffix = f"{int(round(share * 100))}_pct"
+        results[f"precision_at_top_{suffix}"] = precision_at_k
+        results[f"recall_capture_at_top_{suffix}"] = recall_capture
+        results[f"lift_at_top_{suffix}"] = float(lift)
+    return results
 
 
 def choose_f2_threshold(y_true: np.ndarray, probabilities: np.ndarray) -> tuple[float, pd.DataFrame]:
@@ -196,6 +301,10 @@ def classification_report(
     y_true = np.asarray(y_true, dtype=int)
     probabilities = np.clip(np.asarray(probabilities, dtype=float), 1e-7, 1 - 1e-7)
     predictions = (probabilities >= threshold).astype(int)
+    reliability = calibration_bins(y_true, probabilities, n_bins=10)
+    calibration_errors = reliability["absolute_gap"].to_numpy(dtype=float)
+    bin_weights = reliability["sample_count"].to_numpy(dtype=float) / len(y_true)
+    ranking_metrics = top_k_ranking_metrics(y_true, probabilities)
     return {
         "rows": int(len(y_true)),
         "event_rate": float(y_true.mean()),
@@ -205,6 +314,8 @@ def classification_report(
         "log_loss": float(log_loss(y_true, probabilities, labels=[0, 1])),
         "mean_predicted_probability": float(probabilities.mean()),
         "calibration_gap_signed": float(probabilities.mean() - y_true.mean()),
+        "equal_frequency_ece_10_bin": float(np.sum(bin_weights * calibration_errors)),
+        "max_calibration_gap_10_bin": float(np.max(calibration_errors)),
         "threshold": float(threshold),
         "accuracy": float(accuracy_score(y_true, predictions)),
         "balanced_accuracy": float(balanced_accuracy_score(y_true, predictions)),
@@ -216,6 +327,7 @@ def classification_report(
         "false_positive": int(((y_true == 0) & (predictions == 1)).sum()),
         "true_negative": int(((y_true == 0) & (predictions == 0)).sum()),
         "false_negative": int(((y_true == 1) & (predictions == 0)).sum()),
+        **ranking_metrics,
     }
 
 
@@ -404,6 +516,8 @@ def main() -> None:
             "average_precision_mean": float(np.mean(scores["test_average_precision"])),
             "average_precision_std": float(np.std(scores["test_average_precision"], ddof=1)),
             "uncalibrated_brier_score_mean": float(-np.mean(scores["test_neg_brier"])),
+            "uncalibrated_log_loss_mean": float(-np.mean(scores["test_neg_log_loss"])),
+            "uncalibrated_log_loss_std": float(np.std(-scores["test_neg_log_loss"], ddof=1)),
             "fit_seconds": float(time.time() - started),
         }
         leaderboard.append(row)
@@ -441,9 +555,19 @@ def main() -> None:
     validation_metrics = classification_report(
         y_validation.to_numpy(), validation_probabilities, selected_threshold
     )
+    validation_calibration = calibration_bins(
+        y_validation.to_numpy(), validation_probabilities, n_bins=10
+    )
+    validation_calibration.to_csv(
+        REPORT_DIR / "benchmark_validation_calibration_bins.csv", index=False
+    )
     test_probabilities = calibrated.predict_proba(X_test)[:, 1]
     test_metrics = classification_report(
         y_test.to_numpy(), test_probabilities, selected_threshold
+    )
+    test_calibration = calibration_bins(y_test.to_numpy(), test_probabilities, n_bins=10)
+    test_calibration.to_csv(
+        REPORT_DIR / "final_benchmark_calibration_bins.csv", index=False
     )
 
     fairness_groups, fairness_summary = make_fairness_reports(
@@ -473,7 +597,8 @@ def main() -> None:
         json.dumps(
             {
                 "selected_model": selected_name,
-                "selection_metric": "5-fold development CV mean Average Precision",
+                "candidate_models": list(candidates),
+                "selection_metric": "5-fold development CV mean Average Precision; ROC-AUC as tie-breaker",
                 "threshold_selection": "F2 maximization on validation partition only",
                 "split_proportions": {"development": 0.70, "validation": 0.15, "final_test": 0.15},
                 "split_seed": args.seed,
@@ -512,6 +637,8 @@ def main() -> None:
         "reports": [
             "reports/benchmark_cv_leaderboard.csv",
             "reports/benchmark_validation_threshold_curve.csv",
+            "reports/benchmark_validation_calibration_bins.csv",
+            "reports/final_benchmark_calibration_bins.csv",
             "reports/final_benchmark_group_metrics.csv",
             "reports/final_benchmark_fairness_summary.csv",
             "reports/final_benchmark_test_predictions.csv",
