@@ -61,12 +61,12 @@ def financial_pressure_indicator(
     elif dti >= moderate_dti_reference or disposable < 0.25 * income:
         band = "MODERATE PRESSURE"
         reasons.append(
-            f"The scenario uses at least {moderate_dti_reference:.0%} of monthly income for debt or leaves less than 25% as disposable income."
+            f"The scenario uses at least {moderate_dti_reference:.0%} of monthly income for debt (75% of the selected {max_dti_ratio:.0%} DTI reference), or leaves less than 25% as disposable income."
         )
     else:
         band = "LOWER PRESSURE"
         reasons.append(
-            f"The scenario remains below the illustrative {moderate_dti_reference:.0%} DTI watch level and retains at least 25% of income as disposable income."
+            f"The scenario remains below the illustrative {moderate_dti_reference:.0%} DTI watch level (75% of the selected {max_dti_ratio:.0%} DTI reference) and retains at least 25% of income as disposable income."
         )
 
     return {
