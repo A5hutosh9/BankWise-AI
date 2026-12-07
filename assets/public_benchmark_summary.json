@@ -2,10 +2,10 @@
   "project": "BankWise-AI",
   "purpose": "Public aggregate summary for the portfolio dashboard; contains no applicant-level rows or predictions.",
   "target": "Home Credit TARGET recorded payment-difficulty outcome; not loan approval.",
-  "selected_model": "logistic_regression",
+  "selected_model": "lightgbm",
   "selected_by": "5-fold development CV mean Average Precision",
   "split": {
-    "seed": 42,
+    "seed": 20261207,
     "development_rows": 215257,
     "validation_rows": 46127,
     "final_test_rows": 46127,
@@ -13,160 +13,119 @@
     "cv_folds": 5,
     "feature_count": 390
   },
-  "selected_threshold_from_validation": 0.08084849101048064,
+  "selected_threshold_from_validation": 0.08835318784068935,
   "cv_leaderboard": [
+    {
+      "model": "lightgbm",
+      "cv_folds": 5,
+      "cv_rows": 100000,
+      "roc_auc_mean": 0.7715567672462796,
+      "roc_auc_std": 0.0079437000828061,
+      "average_precision_mean": 0.259009342546335,
+      "average_precision_std": 0.008423453997491332,
+      "uncalibrated_brier_score_mean": 0.06704923957064661,
+      "uncalibrated_log_loss_mean": 0.24239135175175405,
+      "fit_seconds": 50.618077993392944
+    },
     {
       "model": "logistic_regression",
       "cv_folds": 5,
       "cv_rows": 100000,
-      "roc_auc_mean": 0.762886,
-      "roc_auc_std": 0.003434,
-      "average_precision_mean": 0.238873,
-      "average_precision_std": 0.003831,
-      "uncalibrated_brier_score_mean": 0.194623
+      "roc_auc_mean": 0.7603804282775724,
+      "roc_auc_std": 0.005687227829481683,
+      "average_precision_mean": 0.2357879580622006,
+      "average_precision_std": 0.008728072261530486,
+      "uncalibrated_brier_score_mean": 0.19609921435923955,
+      "uncalibrated_log_loss_mean": 0.577966755247039,
+      "uncalibrated_log_loss_std": 0.003900179486310068,
+      "fit_seconds": 509.041152477264
     },
     {
       "model": "random_forest",
       "cv_folds": 5,
       "cv_rows": 100000,
-      "roc_auc_mean": 0.748592,
-      "roc_auc_std": 0.003436,
-      "average_precision_mean": 0.223786,
-      "average_precision_std": 0.004243,
-      "uncalibrated_brier_score_mean": 0.152441
+      "roc_auc_mean": 0.7441965901923948,
+      "roc_auc_std": 0.00692096865361038,
+      "average_precision_mean": 0.21962694794038112,
+      "average_precision_std": 0.011109752733026503,
+      "uncalibrated_brier_score_mean": 0.1537723790313525,
+      "uncalibrated_log_loss_mean": 0.48674720106327307,
+      "uncalibrated_log_loss_std": 0.0017641480469750934,
+      "fit_seconds": 122.232336351
     },
     {
       "model": "gradient_boosting",
       "cv_folds": 5,
       "cv_rows": 100000,
-      "roc_auc_mean": 0.738346,
-      "roc_auc_std": 0.004045,
-      "average_precision_mean": 0.217956,
-      "average_precision_std": 0.00258,
-      "uncalibrated_brier_score_mean": 0.069493
+      "roc_auc_mean": 0.7354074598567456,
+      "roc_auc_std": 0.007053764459585006,
+      "average_precision_mean": 0.21336374833319346,
+      "average_precision_std": 0.008562586112156753,
+      "uncalibrated_brier_score_mean": 0.06966267327610084,
+      "uncalibrated_log_loss_mean": 0.25544132747660375,
+      "uncalibrated_log_loss_std": 0.0012721364416389094,
+      "fit_seconds": 473.72301054
+    },
+    {
+      "model": "extra_trees",
+      "cv_folds": 5,
+      "cv_rows": 100000,
+      "roc_auc_mean": 0.7330071784345108,
+      "roc_auc_std": 0.003412306492668146,
+      "average_precision_mean": 0.210418457369961,
+      "average_precision_std": 0.007105830484822915,
+      "uncalibrated_brier_score_mean": 0.19223916994187104,
+      "uncalibrated_log_loss_mean": 0.5726936752660057,
+      "uncalibrated_log_loss_std": 0.001401959701902889,
+      "fit_seconds": 207.048617838
     }
   ],
   "final_test_metrics": {
     "rows": 46127,
     "event_rate": 0.08073362672621241,
-    "roc_auc": 0.7712342731662811,
-    "average_precision": 0.25352870578370185,
-    "brier_score": 0.06724823873275639,
-    "log_loss": 0.24281887528036247,
-    "mean_predicted_probability": 0.08067128604355193,
-    "calibration_gap_signed": -0.00006234068266047776,
-    "threshold": 0.08084849101048064,
-    "accuracy": 0.6997636958831054,
-    "balanced_accuracy": 0.7029577812181327,
-    "precision": 0.17103125609201378,
-    "recall": 0.706766917293233,
-    "f2_score": 0.43453855043751033,
-    "risk_flag_rate": 0.3336223903570577,
-    "true_positive": 2632,
-    "false_positive": 12757,
-    "true_negative": 29646,
-    "false_negative": 1092
+    "roc_auc": 0.7746026800841691,
+    "average_precision": 0.26878840773712526,
+    "brier_score": 0.06663248496858647,
+    "log_loss": 0.24095972932310675,
+    "mean_predicted_probability": 0.08046358485754004,
+    "calibration_gap_signed": -0.0002700418686723688,
+    "equal_frequency_ece_10_bin": 0.003916387275170803,
+    "max_calibration_gap_10_bin": 0.008529583880971872,
+    "threshold": 0.08835318784068935,
+    "accuracy": 0.742948815227524,
+    "balanced_accuracy": 0.703299361355302,
+    "precision": 0.18764882095399033,
+    "recall": 0.6560150375939849,
+    "f2_score": 0.43757836288733654,
+    "risk_flag_rate": 0.28224250439005355,
+    "true_positive": 2443,
+    "false_positive": 10576,
+    "true_negative": 31827,
+    "false_negative": 1281,
+    "precision_at_top_5_pct": 0.36627654963155615,
+    "recall_capture_at_top_5_pct": 0.226906552094522,
+    "lift_at_top_5_pct": 4.5368524180598255,
+    "precision_at_top_10_pct": 0.28853240841101235,
+    "recall_capture_at_top_10_pct": 0.35741138560687435,
+    "lift_at_top_10_pct": 3.573881418575394,
+    "precision_at_top_20_pct": 0.21916323433774115,
+    "recall_capture_at_top_20_pct": 0.5429645542427497,
+    "lift_at_top_20_pct": 2.714646216513691
   },
-  "fairness_summary": [
-    {
-      "attribute": "CODE_GENDER",
-      "metric": "calibration_gap_abs",
-      "disparity_gap_max_minus_min": 0.000629,
-      "groups_included_min_200": 2,
-      "min_group_size": 200
-    },
-    {
-      "attribute": "CODE_GENDER",
-      "metric": "risk_flag_rate",
-      "disparity_gap_max_minus_min": 0.165513,
-      "groups_included_min_200": 2,
-      "min_group_size": 200,
-      "threshold": 0.080848491
-    },
-    {
-      "attribute": "CODE_GENDER",
-      "metric": "recall_tpr",
-      "disparity_gap_max_minus_min": 0.145236,
-      "groups_included_min_200": 2,
-      "min_group_size": 200,
-      "threshold": 0.080848491
-    },
-    {
-      "attribute": "CODE_GENDER",
-      "metric": "false_positive_rate",
-      "disparity_gap_max_minus_min": 0.153636,
-      "groups_included_min_200": 2,
-      "min_group_size": 200,
-      "threshold": 0.080848491
-    },
-    {
-      "attribute": "NAME_EDUCATION_TYPE",
-      "metric": "calibration_gap_abs",
-      "disparity_gap_max_minus_min": 0.007155,
-      "groups_included_min_200": 4,
-      "min_group_size": 200
-    },
-    {
-      "attribute": "NAME_EDUCATION_TYPE",
-      "metric": "risk_flag_rate",
-      "disparity_gap_max_minus_min": 0.289324,
-      "groups_included_min_200": 4,
-      "min_group_size": 200,
-      "threshold": 0.080848491
-    },
-    {
-      "attribute": "NAME_EDUCATION_TYPE",
-      "metric": "recall_tpr",
-      "disparity_gap_max_minus_min": 0.182242,
-      "groups_included_min_200": 4,
-      "min_group_size": 200,
-      "threshold": 0.080848491
-    },
-    {
-      "attribute": "NAME_EDUCATION_TYPE",
-      "metric": "false_positive_rate",
-      "disparity_gap_max_minus_min": 0.281099,
-      "groups_included_min_200": 4,
-      "min_group_size": 200,
-      "threshold": 0.080848491
-    },
-    {
-      "attribute": "AGE_GROUP",
-      "metric": "calibration_gap_abs",
-      "disparity_gap_max_minus_min": 0.017939,
-      "groups_included_min_200": 6,
-      "min_group_size": 200
-    },
-    {
-      "attribute": "AGE_GROUP",
-      "metric": "risk_flag_rate",
-      "disparity_gap_max_minus_min": 0.556553,
-      "groups_included_min_200": 6,
-      "min_group_size": 200,
-      "threshold": 0.080848491
-    },
-    {
-      "attribute": "AGE_GROUP",
-      "metric": "recall_tpr",
-      "disparity_gap_max_minus_min": 0.546667,
-      "groups_included_min_200": 6,
-      "min_group_size": 200,
-      "threshold": 0.080848491
-    },
-    {
-      "attribute": "AGE_GROUP",
-      "metric": "false_positive_rate",
-      "disparity_gap_max_minus_min": 0.534268,
-      "groups_included_min_200": 6,
-      "min_group_size": 200,
-      "threshold": 0.080848491
-    }
-  ],
   "limitations": [
-    "Aggregate results are specific to the Home Credit dataset and fixed seed-42 split.",
+    "Aggregate results are specific to the Home Credit dataset and fixed seed-20261207 split.",
     "The final holdout is not external validation.",
-    "Cross-validation Brier scores are uncalibrated and not directly comparable as final probability quality.",
-    "Fairness gaps are descriptive diagnostics, not a fairness certification.",
+    "The five-candidate comparison uses a 100,000-row development CV sample.",
+    "Cross-validation Brier scores and log loss are uncalibrated candidate outputs, not final probability-quality comparisons.",
+    "Fairness gaps for the expanded run are local-only until the new aggregate fairness report is deliberately reviewed and published.",
     "The model predicts recorded payment difficulty, not loan approval."
-  ]
+  ],
+  "historical_fairness_summary_note": "The prior seed-42 three-candidate fairness summary is intentionally not shown as current. The expanded run's local final_benchmark_fairness_summary.csv is required for current subgroup diagnostics.",
+  "calibration": {
+    "method": "sigmoid",
+    "diagnostic": "10 equal-frequency bins with Wilson 95% intervals",
+    "validation_ece_10_bin": 0.004258012003255042,
+    "final_test_ece_10_bin": 0.003916387275170803,
+    "final_test_max_bin_gap": 0.008529583880971872
+  }
 }
