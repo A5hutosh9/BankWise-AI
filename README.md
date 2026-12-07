@@ -44,6 +44,7 @@ BankWise AI is an educational, portfolio-grade prototype for exploring credit-ri
 - Unit tests and GitHub Actions checks on Python 3.11 and 3.12.
 - A model card, architecture diagrams, and a local model registry that prefers the advanced benchmark artifact and aligns its feature schema from metadata.
 - A portfolio demo that works without private data or model artifacts, with fictional affordability profiles, stress testing and downloadable synthetic reports.
+- A polished Overview and Model Performance dashboard with a model-selection leaderboard, final-test confusion matrix, validation threshold analysis and subgroup disparity visualisation.
 - Raw datasets, enriched applicant-level rows, trained models, predictions and generated reports are kept local and excluded from Git.
 
 ## Repository structure
