@@ -52,3 +52,4 @@ def test_pressure_band_respects_selected_dti_reference():
     )
 
     assert result["band"] == "MODERATE PRESSURE"
+    assert "75% of the selected 60% DTI reference" in result["reasons"][0]
