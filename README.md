@@ -191,10 +191,12 @@ readiness. Also read the
 [Portfolio Demo Guide](docs/PORTFOLIO_DEMO.md), and
 [Architecture Overview](docs/ARCHITECTURE.md).
 
-## Latest advanced benchmark results
+## Previously published benchmark results (seed 42)
 
-The current local benchmark selected Logistic Regression using five-fold
-development cross-validation Average Precision. Its final 46,127-row holdout
+These metrics are from the earlier three-candidate benchmark, before Extra Trees
+and LightGBM were added. They are retained as a reproducible historical reference;
+they are not results for the expanded five-candidate benchmark. The previous run
+selected Logistic Regression using five-fold development cross-validation Average Precision. Its final 46,127-row holdout
 reported ROC-AUC **0.7712**, Average Precision **0.2535**, Brier score
 **0.06725**, and Log Loss **0.24282**. At the validation-selected F2 threshold
 of **0.08085**, final-test precision was **17.10%**, recall **70.68%**, and
@@ -204,7 +206,9 @@ The threshold is a research screening point, not an approval/rejection cutoff.
 The precision and false-positive count mean the flagged cases require careful
 human assessment. See the model card and benchmark report for interpretation
 and limitations. These results are specific to the Home Credit dataset and
-fixed seed-42 split; they are not external validation.
+fixed seed-42 split; they are not external validation. Run the expanded benchmark
+locally using the command in docs/MODEL_BENCHMARK.md before making claims about
+the newly added candidates.
 
 ## Development roadmap
 
