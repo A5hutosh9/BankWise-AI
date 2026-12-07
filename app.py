@@ -1668,7 +1668,7 @@ elif page == "Portfolio Demo":
                 f"{result['stress_assumptions']['annual_interest_rate_increase_percentage_points']:.1f} "
                 "percentage points. Loan amount, existing debt and tenure remain unchanged."
             )
-            stress_cols = st.columns(4)
+            stress_cols = st.columns(3)
             stress_cols[0].metric(
                 "Stressed EMI",
                 f"₹{stressed['monthly_emi']:,.0f}",
@@ -1686,18 +1686,20 @@ elif page == "Portfolio Demo":
                 delta=f"₹{stressed['disposable_monthly_income'] - base['disposable_monthly_income']:,.0f}",
                 delta_color="inverse",
             )
-            stress_cols[3].metric(
-                "Stressed pressure",
-                result["stress_pressure"]["band"],
-            )
+
+            st.markdown("**Stressed financial pressure indicator**")
+            st.subheader(result["stress_pressure"]["band"])
+            for reason in result["stress_pressure"]["reasons"]:
+                st.write(f"• {reason}")
 
             comparison = pd.DataFrame(
                 [
                     {"Scenario": "Baseline", "DTI (%)": base["dti_percent"], "EMI (₹)": base["monthly_emi"]},
-                    {"Scenario": f"Income −{income_shock_percent}%, rate +{rate_shock_points:g}pp", "DTI (%)": stressed["dti_percent"], "EMI (₹)": stressed["monthly_emi"]},
+                    {"Scenario": "Stressed", "DTI (%)": stressed["dti_percent"], "EMI (₹)": stressed["monthly_emi"]},
                 ]
             ).set_index("Scenario")
             st.markdown("#### Baseline vs stressed")
+            st.caption("The stress assumptions used for the second bar are listed above.")
             st.bar_chart(comparison[["DTI (%)"]])
             st.dataframe(comparison, use_container_width=True)
 
