@@ -37,10 +37,11 @@ BankWise AI is an educational, portfolio-grade prototype for exploring credit-ri
 - SHAP global feature-importance and local applicant explanation workflows.
 - Subgroup calibration, threshold fairness analysis, gender sensitivity, and gender-excluded model ablation.
 - Paired 2,000-replicate bootstrap comparison with empirical p-values, Holm correction and subgroup sample-count reporting.
-- A leakage-aware advanced benchmark workflow for Logistic Regression, Random Forest and Gradient Boosting. Candidate selection uses development-only stratified cross-validation; a separate validation partition selects an F2 threshold; a final holdout is evaluated once.
+- A leakage-aware five-candidate benchmark for Logistic Regression, Random Forest, Extra Trees, classic Gradient Boosting and LightGBM. Candidate selection uses development-only stratified cross-validation; a separate validation partition selects an F2 threshold; a final holdout is evaluated once.
+- Probability reliability diagnostics (equal-frequency calibration bins, ECE and Wilson intervals), top-5/10/20% precision/recall-capture/lift metrics, and an offline Population Stability Index (PSI) feature-drift audit.
 - An affordability calculator for EMI, total interest, DTI and disposable income.
 - A transparent human-review-only policy layer. It never automatically approves or rejects an application.
-- Streamlit pages for applicant assessment, model evaluation, fairness monitoring, explainability, and affordability / human review.
+- Streamlit pages for applicant assessment with a probability gauge, model evaluation, calibration reliability, fairness monitoring, feature drift, explainability, and affordability / human review.
 - Unit tests and GitHub Actions checks on Python 3.11 and 3.12.
 - A model card, architecture diagrams, and a local model registry that prefers the advanced benchmark artifact and aligns its feature schema from metadata.
 - A portfolio demo that works without private data or model artifacts, with fictional affordability profiles, stress testing and downloadable synthetic reports.
@@ -76,7 +77,7 @@ BankWise-AI/
 
 ## Setup
 
-Use Python 3.11 or 3.12.
+Use Python 3.11, 3.12 or 3.13. GitHub Actions tests all three versions.
 
 ```bash
 git clone https://github.com/A5hutosh9/BankWise-AI.git
@@ -221,8 +222,10 @@ fixed seed-42 split; they are not external validation.
 - [x] Add active-model artifact precedence, metadata-based feature alignment and explicit report provenance.
 - [x] Add model card and architecture documentation.
 - [x] Run the advanced benchmark locally on the private enriched dataset and review final-test results.
+- [ ] Run the expanded five-candidate benchmark locally and review its newly generated metrics (the public seed-42 metrics above are from the earlier three-candidate comparison).
 - [ ] Validate results on an external or temporally separate dataset.
-- [ ] Add authentication, monitoring, model-version controls and deployment security before any public hosting.
+- [x] Add an offline PSI feature-drift diagnostic and reliability/top-k evaluation outputs.
+- [ ] Add authentication, live monitoring, model-version controls and deployment security before any public hosting.
 
 ## Data limitations and responsible use
 
