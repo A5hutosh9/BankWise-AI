@@ -38,23 +38,28 @@ def _psi_from_counts(reference_counts, current_counts, epsilon: float = EPSILON)
     )
 
 
-def _numeric_psi(reference: pd.Series, current: pd.Series, n_bins: int) -> float:
+def _numeric_psi(
+    reference: pd.Series,
+    current: pd.Series,
+    n_bins: int,
+) -> tuple[float, float, float]:
     ref = pd.to_numeric(reference, errors="coerce").to_numpy(dtype=float)
     cur = pd.to_numeric(current, errors="coerce").to_numpy(dtype=float)
     ref_valid = ref[np.isfinite(ref)]
     cur_valid = cur[np.isfinite(cur)]
 
+    missing_psi = _psi_from_counts(
+        [len(ref_valid), len(ref) - len(ref_valid)],
+        [len(cur_valid), len(cur) - len(cur_valid)],
+    )
     if len(ref_valid) == 0:
-        return _psi_from_counts(
-            [0, len(ref)], [len(cur_valid), len(cur) - len(cur_valid)]
-        )
+        return missing_psi, float("nan"), missing_psi
 
     quantiles = np.unique(
         np.quantile(ref_valid, np.linspace(0.0, 1.0, max(2, n_bins) + 1))
     )
     internal_edges = quantiles[1:-1]
     if len(quantiles) == 1:
-        # A constant reference feature still needs a boundary to detect movement.
         internal_edges = quantiles
 
     ref_bins = np.digitize(ref_valid, internal_edges, right=True)
@@ -62,37 +67,53 @@ def _numeric_psi(reference: pd.Series, current: pd.Series, n_bins: int) -> float
     non_missing_bins = len(internal_edges) + 1
     ref_counts = np.bincount(ref_bins, minlength=non_missing_bins)
     cur_counts = np.bincount(cur_bins, minlength=non_missing_bins)
-    ref_counts = np.append(ref_counts, len(ref) - len(ref_valid))
-    cur_counts = np.append(cur_counts, len(cur) - len(cur_valid))
-    return _psi_from_counts(ref_counts, cur_counts)
+    value_psi = _psi_from_counts(ref_counts, cur_counts)
+
+    total_ref = np.append(ref_counts, len(ref) - len(ref_valid))
+    total_cur = np.append(cur_counts, len(cur) - len(cur_valid))
+    total_psi = _psi_from_counts(total_ref, total_cur)
+    return total_psi, value_psi, missing_psi
 
 
 def _categorical_psi(
     reference: pd.Series,
     current: pd.Series,
     top_categories: int,
-) -> float:
+) -> tuple[float, float, float]:
     missing_token = "__BANKWISE_MISSING__"
     other_token = "__BANKWISE_OTHER__"
     ref = reference.astype("string").fillna(missing_token).astype(str)
     cur = current.astype("string").fillna(missing_token).astype(str)
+    ref_observed = ref[ref != missing_token]
+    cur_observed = cur[cur != missing_token]
+    missing_psi = _psi_from_counts(
+        [len(ref_observed), len(ref) - len(ref_observed)],
+        [len(cur_observed), len(cur) - len(cur_observed)],
+    )
+    if ref_observed.empty:
+        return missing_psi, float("nan"), missing_psi
+
     common_categories = (
-        ref[ref != missing_token]
-        .value_counts()
+        ref_observed.value_counts()
         .head(max(1, top_categories))
         .index.tolist()
     )
-    categories = common_categories + [other_token, missing_token]
+    categories = common_categories + [other_token]
     category_to_index = {value: index for index, value in enumerate(categories)}
 
     def counts(values: pd.Series) -> np.ndarray:
-        mapped = values.where(
-            values.isin(common_categories + [missing_token]), other_token
-        )
+        mapped = values.where(values.isin(common_categories), other_token)
         positions = mapped.map(category_to_index).to_numpy(dtype=int)
         return np.bincount(positions, minlength=len(categories))
 
-    return _psi_from_counts(counts(ref), counts(cur))
+    ref_counts = counts(ref_observed)
+    cur_counts = counts(cur_observed)
+    value_psi = _psi_from_counts(ref_counts, cur_counts)
+    total_psi = _psi_from_counts(
+        np.append(ref_counts, len(ref) - len(ref_observed)),
+        np.append(cur_counts, len(cur) - len(cur_observed)),
+    )
+    return total_psi, value_psi, missing_psi
 
 
 def calculate_feature_drift(
@@ -123,16 +144,22 @@ def calculate_feature_drift(
         cur_series = current[column]
         numeric = is_numeric_dtype(ref_series) and is_numeric_dtype(cur_series)
         if numeric:
-            psi = _numeric_psi(ref_series, cur_series, n_bins)
+            psi, value_psi, missingness_psi = _numeric_psi(
+                ref_series, cur_series, n_bins
+            )
             feature_type = "numeric"
         else:
-            psi = _categorical_psi(ref_series, cur_series, top_categories)
+            psi, value_psi, missingness_psi = _categorical_psi(
+                ref_series, cur_series, top_categories
+            )
             feature_type = "categorical"
 
         row = {
             "feature": str(column),
             "feature_type": feature_type,
             "psi": float(psi),
+            "psi_value_distribution": float(value_psi),
+            "psi_missingness": float(missingness_psi),
             "reference_missing_rate": float(ref_series.isna().mean()),
             "current_missing_rate": float(cur_series.isna().mean()),
             "missing_rate_change_pp": float(
