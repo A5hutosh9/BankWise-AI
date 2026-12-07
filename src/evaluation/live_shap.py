@@ -33,6 +33,7 @@ BACKGROUND_SIZE = 50
 def load_background_sample(
     file_path,
     feature_columns,
+    split_seed=RANDOM_STATE,
 ):
 
     path = Path(file_path)
@@ -52,17 +53,17 @@ def load_background_sample(
     development_validation_indices, _ = train_test_split(
         indices,
         test_size=0.15,
-        random_state=RANDOM_STATE,
+        random_state=split_seed,
         stratify=targets,
     )
     development_indices, _ = train_test_split(
         development_validation_indices,
         test_size=(0.15 / 0.85),
-        random_state=RANDOM_STATE,
+        random_state=split_seed,
         stratify=targets.iloc[development_validation_indices],
     )
 
-    rng = np.random.default_rng(RANDOM_STATE)
+    rng = np.random.default_rng(split_seed)
 
     selected_positions = rng.choice(
         development_indices,
@@ -180,6 +181,7 @@ def to_dense(matrix):
 def explain_applicant(
     calibrated_model,
     applicant,
+    split_seed=RANDOM_STATE,
 ):
 
     if len(applicant) != 1:
@@ -194,6 +196,7 @@ def explain_applicant(
     background = load_background_sample(
         str(TRAIN_DATA_FILE),
         feature_columns,
+        int(split_seed),
     )
 
     estimators = get_ensemble_estimators(
