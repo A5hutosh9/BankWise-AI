@@ -26,12 +26,28 @@ class ModelArtifact:
 def resolve_active_model(root: str | Path) -> ModelArtifact | None:
     """Prefer the final benchmark artifact, then the legacy calibrated model."""
     project_root = Path(root)
+    benchmark_metadata_path = project_root / "reports" / "final_benchmark_metadata.json"
+    selected_model_label = "Advanced benchmark"
+    if benchmark_metadata_path.is_file():
+        try:
+            metadata = json.loads(benchmark_metadata_path.read_text(encoding="utf-8"))
+            selected_name = metadata.get("selected_model")
+            if isinstance(selected_name, str) and selected_name.strip():
+                selected_model_label = (
+                    "Advanced benchmark · "
+                    + selected_name.replace("_", " ").title()
+                )
+        except (OSError, json.JSONDecodeError):
+            # Model loading remains possible; metadata validation reports the issue
+            # when the application needs its feature schema.
+            pass
+
     candidates = (
         ModelArtifact(
             path=project_root / "models" / "final_benchmark_calibrated.joblib",
-            label="Advanced benchmark · Logistic Regression",
+            label=selected_model_label,
             source="final_benchmark",
-            metadata_path=project_root / "reports" / "final_benchmark_metadata.json",
+            metadata_path=benchmark_metadata_path,
         ),
         ModelArtifact(
             path=project_root / "models" / "enriched_logistic_calibrated.joblib",
