@@ -64,7 +64,9 @@ Install the added dependencies through requirements.txt. For your local Python 3
 python -m src.evaluation.feature_drift
 ~~~
 
-The script compares local enriched training and test feature distributions, excludes ID and target columns, and writes reports/feature_drift_summary.csv. The report contains only aggregate feature statistics and stays local. PSI bands are screening heuristics, not evidence of model degradation or an automatic retraining trigger.
+The script compares local enriched training and test feature distributions, excludes ID and target columns, and writes reports/feature_drift_summary.csv. It reports total PSI as well as separate value-distribution PSI and missingness PSI, plus missing-rate movement. This separation matters: a large total PSI can be driven mainly by changes in missingness rather than movement in the observed feature values. The report contains only aggregate feature statistics and stays local. PSI bands are screening heuristics, not evidence of model degradation or an automatic retraining trigger.
+
+The first seed-20261207 drift run showed several bureau-derived features with large missingness differences between the enriched training and test tables (some over 50 percentage points). Treat these as a data-coverage or feature-pipeline investigation item first. Confirm that the same source tables, join keys, aggregation rules, row coverage and column definitions were applied to both train and test before interpreting them as population drift.
 
 ## Run Streamlit
 
