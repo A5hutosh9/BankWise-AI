@@ -4,8 +4,11 @@ import pytest
 
 from src.evaluation.model_benchmark import (
     choose_f2_threshold,
+    build_candidates,
+    calibration_bins,
     classification_report,
     split_indices,
+    top_k_ranking_metrics,
 )
 
 
@@ -36,3 +39,45 @@ def test_classification_report_contains_ranking_and_threshold_metrics():
     assert result["average_precision"] == pytest.approx(1.0)
     assert result["recall"] == pytest.approx(1.0)
     assert result["rows"] == 4
+
+def test_expanded_benchmark_contains_linear_and_tree_candidates():
+    features = pd.DataFrame({
+        "income": [10.0, 20.0, np.nan, 40.0],
+        "segment": ["A", "B", "A", None],
+    })
+    candidates = build_candidates(features)
+    assert set(candidates) == {
+        "logistic_regression",
+        "random_forest",
+        "extra_trees",
+        "gradient_boosting",
+        "lightgbm",
+    }
+
+
+def test_calibration_bins_are_equal_frequency_and_have_intervals():
+    labels = np.array([0, 0, 1, 0, 1, 1, 0, 1])
+    probabilities = np.array([0.05, 0.1, 0.2, 0.3, 0.6, 0.7, 0.8, 0.9])
+    report = calibration_bins(labels, probabilities, n_bins=4)
+
+    assert report["sample_count"].tolist() == [2, 2, 2, 2]
+    assert (report["observed_rate_lower_95"] <= report["observed_event_rate"]).all()
+    assert (report["observed_rate_upper_95"] >= report["observed_event_rate"]).all()
+    assert report["absolute_gap"].ge(0).all()
+
+
+def test_top_k_metrics_capture_ranked_positive_cases():
+    labels = np.array([1, 1, 0, 0, 0, 0, 0, 0, 0, 0])
+    probabilities = np.array([0.99, 0.95, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1])
+    metrics = top_k_ranking_metrics(labels, probabilities)
+
+    assert metrics["precision_at_top_20_pct"] == 1.0
+    assert metrics["recall_capture_at_top_20_pct"] == 1.0
+    assert metrics["lift_at_top_20_pct"] == 5.0
+    assert metrics["recall_capture_at_top_5_pct"] == 0.5
+
+
+def test_calibration_bins_reject_invalid_probabilities():
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        calibration_bins(np.array([0, 1]), np.array([-0.1, 1.1]))
+
