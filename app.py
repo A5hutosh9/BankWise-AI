@@ -955,6 +955,7 @@ elif page == "Applicant Assessment":
                                 result = explain_applicant(
                                     calibrated_model=model,
                                     applicant=applicant,
+                                    split_seed=int(model_metadata.get("split_seed", 42)),
                                 )
                                 st.session_state.live_shap_result = result
 
