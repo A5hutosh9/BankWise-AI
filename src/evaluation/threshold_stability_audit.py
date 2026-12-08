@@ -74,6 +74,17 @@ def run_audit(
         raise ValueError("Applicant IDs must be unique and TARGET must be complete.")
 
     y_all = data[TARGET_COLUMN].astype("int8")
+    dataset_fingerprint = hashlib.sha256(
+        pd.util.hash_pandas_object(data[[ID_COLUMN, TARGET_COLUMN]], index=False)
+        .to_numpy()
+        .tobytes()
+    ).hexdigest()
+    expected_fingerprint = metadata.get("dataset_fingerprint_sha256")
+    if expected_fingerprint and dataset_fingerprint != expected_fingerprint:
+        raise ValueError(
+            "Dataset fingerprint does not match the benchmark run. "
+            "Use the exact original enriched dataset and row order."
+        )
     if set(y_all.unique()) != {0, 1}:
         raise ValueError("TARGET must contain both binary classes 0 and 1.")
 
