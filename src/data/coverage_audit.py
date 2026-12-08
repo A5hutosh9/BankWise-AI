@@ -262,6 +262,11 @@ def run_audit(
     feature_report.to_csv(report_dir / "data_coverage_feature_comparison.csv", index=False)
     source_report.to_csv(report_dir / "data_coverage_source_joins.csv", index=False)
 
+    source_records = (
+        source_report.astype(object)
+        .where(pd.notna(source_report), None)
+        .to_dict(orient="records")
+    )
     summary = {
         **feature_summary,
         "reference_file": str(reference_path),
@@ -269,7 +274,7 @@ def run_audit(
         "raw_data_directory": str(raw_dir),
         "source_tables_available": int((source_report.get("status", pd.Series(dtype=str)) == "OK").sum()),
         "source_tables_missing_or_unavailable": int((source_report.get("status", pd.Series(dtype=str)) != "OK").sum()),
-        "source_tables": source_report.to_dict(orient="records"),
+        "source_tables": source_records,
         "reports": [
             "reports/data_coverage_feature_comparison.csv",
             "reports/data_coverage_source_joins.csv",
@@ -277,7 +282,7 @@ def run_audit(
         ],
     }
     (report_dir / "data_coverage_audit.json").write_text(
-        json.dumps(summary, indent=2, allow_nan=True),
+        json.dumps(summary, indent=2, allow_nan=False),
         encoding="utf-8",
     )
     return summary
