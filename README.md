@@ -39,6 +39,8 @@ BankWise AI is an educational, portfolio-grade prototype for exploring credit-ri
 - Paired 2,000-replicate bootstrap comparison with empirical p-values, Holm correction and subgroup sample-count reporting.
 - A leakage-aware five-candidate benchmark for Logistic Regression, Random Forest, Extra Trees, classic Gradient Boosting and LightGBM. Candidate selection uses development-only stratified cross-validation; a separate validation partition selects an F2 threshold; a final holdout is evaluated once.
 - Probability reliability diagnostics (equal-frequency calibration bins, ECE and Wilson intervals), top-5/10/20% precision/recall-capture/lift metrics, and an offline Population Stability Index (PSI) feature-drift audit.
+- A source-table join and feature-coverage audit for bureau and previous-credit data, including train/test schema parity, missingness gaps, null keys, orphan parent keys and applicant coverage.
+- Validation-only threshold-stability bootstrap, advanced-model final-holdout metric/subgroup confidence intervals, and a development-only randomized LightGBM tuning audit. These diagnostics do not change the active model.
 - An affordability calculator for EMI, total interest, DTI and disposable income.
 - A transparent human-review-only policy layer. It never automatically approves or rejects an application.
 - Streamlit pages for applicant assessment with a probability gauge, model evaluation, calibration reliability, fairness monitoring, feature drift, explainability, and affordability / human review.
@@ -212,6 +214,10 @@ Current seed-20261207 fairness group reports remain local. The published
 aggregate summary deliberately does not reuse seed-42 subgroup gaps as if they
 described the new model. See the Model Card and Model Benchmark guide.
 
+## Phase 1–2 reliability workflows
+
+The latest reliability workflows and local execution instructions are documented in [Phase 1–2: Data Quality and Model Reliability](docs/PHASE_1_2_RELIABILITY.md). The source-coverage investigation and all uncertainty/tuning reports must be run locally against the private dataset and model artifacts; their outputs are intentionally excluded from Git.
+
 ## Development roadmap
 
 - [x] Select and document a public credit-risk dataset.
@@ -229,6 +235,10 @@ described the new model. See the Model Card and Model Benchmark guide.
 - [x] Add model card and architecture documentation.
 - [x] Run the advanced benchmark locally on the private enriched dataset and review final-test results.
 - [x] Run the expanded five-candidate benchmark locally and publish aggregate LightGBM results for seed 20261207.
+- [x] Add source-table join coverage, enriched-feature missingness and schema-parity diagnostics.
+- [x] Add validation-only threshold stability and current-model holdout uncertainty audits.
+- [x] Add development-only LightGBM hyperparameter search without replacing the active model.
+- [ ] Review local source-coverage outputs and resolve any confirmed bureau feature-pipeline defect.
 - [ ] Validate results on an external or temporally separate dataset.
 - [x] Add an offline PSI feature-drift diagnostic and reliability/top-k evaluation outputs.
 - [ ] Add authentication, live monitoring, model-version controls and deployment security before any public hosting.
