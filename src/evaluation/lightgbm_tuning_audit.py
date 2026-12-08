@@ -89,6 +89,7 @@ def run_tuning(
             random_state=split_seed,
             verbosity=-1,
             force_col_wise=True,
+            subsample_freq=1,
         )),
     ])
     splitter = StratifiedKFold(
