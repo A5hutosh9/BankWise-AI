@@ -9,6 +9,7 @@ internal holdout and are not external validation or fairness certification.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 from typing import Callable
@@ -340,6 +341,17 @@ def load_holdout_frames(
     metadata = {}
     if METADATA_FILE.is_file():
         metadata = json.loads(METADATA_FILE.read_text(encoding="utf-8"))
+        fingerprint = hashlib.sha256(
+            pd.util.hash_pandas_object(data[[ID_COLUMN, TARGET_COLUMN]], index=False)
+            .to_numpy()
+            .tobytes()
+        ).hexdigest()
+        expected_fingerprint = metadata.get("dataset_fingerprint_sha256")
+        if expected_fingerprint and fingerprint != expected_fingerprint:
+            raise ValueError(
+                "Enriched dataset fingerprint does not match the benchmark run. "
+                "Use the exact original dataset and row order."
+            )
         saved_rows = metadata.get("final_test_rows")
         if saved_rows is not None and int(saved_rows) != len(joined):
             raise ValueError("Prediction row count does not match benchmark metadata.")
