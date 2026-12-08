@@ -71,6 +71,7 @@ Local outputs (excluded from Git):
 
 - reports/benchmark_cv_leaderboard.csv
 - reports/benchmark_validation_threshold_curve.csv
+- reports/benchmark_validation_predictions.csv (local validation labels, probabilities and selected-threshold flags; git-ignored)
 - reports/benchmark_validation_calibration_bins.csv
 - reports/final_benchmark_calibration_bins.csv
 - reports/final_benchmark_metrics.json
@@ -85,6 +86,7 @@ Local outputs (excluded from Git):
 - The benchmark evaluates one historical dataset and one fixed split.
 - CV is performed on a stratified development sample by default, not on the final holdout.
 - The selected model is not guaranteed to be best under different metrics, populations or time periods.
-- The final model is trained on the development partition; the validation partition is reserved for threshold selection.
+- The final model is trained on the development partition; the validation partition is reserved for threshold selection. The run metadata includes an ordered ID/target fingerprint so later local audits can reject a changed or reordered source dataset.
+- The benchmark saves validation predictions locally to enable threshold-stability resampling without touching final-test rows.
 - Fairness measures can conflict. Report calibration and classification disparities separately.
 - External or temporal validation is required before any real-world use.
