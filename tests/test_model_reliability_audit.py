@@ -104,4 +104,3 @@ def test_holdout_loader_rejects_stale_threshold_metadata(tmp_path, monkeypatch):
     predictions.to_csv(predictions_path, index=False)
     with pytest.raises(ValueError, match="do not match the selected threshold"):
         load_holdout_frames(predictions_path, data_path)
-\n
