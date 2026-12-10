@@ -32,7 +32,9 @@ def test_threshold_stability_run_audit_executes_and_checks_fingerprint(tmp_path,
     data.to_csv(data_path, index=False)
     model_path.write_bytes(b"mock-model-artifact")
 
-    _, validation_indices, _ = split_indices(data["TARGET"], seed=42)
+    development_indices, validation_indices, test_indices = split_indices(
+        data["TARGET"], seed=42
+    )
     model = DeterministicProbabilityModel()
     validation_features = data[["signal"]].iloc[validation_indices]
     validation_probabilities = model.predict_proba(validation_features)[:, 1]
@@ -48,9 +50,9 @@ def test_threshold_stability_run_audit_executes_and_checks_fingerprint(tmp_path,
     metadata_path.write_text(
         json.dumps({
             "split_seed": 42,
-            "development_rows": 140,
-            "validation_rows": 30,
-            "final_test_rows": 30,
+            "development_rows": len(development_indices),
+            "validation_rows": len(validation_indices),
+            "final_test_rows": len(test_indices),
             "dataset_fingerprint_sha256": fingerprint,
             "selected_threshold": selected_threshold,
         }),
