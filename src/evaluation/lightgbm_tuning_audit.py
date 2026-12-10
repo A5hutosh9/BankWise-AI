@@ -161,6 +161,8 @@ def run_tuning(
         "development_rows_used": int(len(X)),
         "max_cv_rows": int(max_cv_rows),
         "split_seed": int(split_seed),
+        "dataset_fingerprint_sha256": dataset_fingerprint,
+        "benchmark_fingerprint_present": bool(expected_fingerprint),
         "selection_metric": "Development-only stratified CV Average Precision",
         "validation_partition_used": False,
         "final_test_partition_used": False,
