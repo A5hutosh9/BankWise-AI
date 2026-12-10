@@ -355,6 +355,19 @@ def load_holdout_frames(
         saved_rows = metadata.get("final_test_rows")
         if saved_rows is not None and int(saved_rows) != len(joined):
             raise ValueError("Prediction row count does not match benchmark metadata.")
+        selected_threshold = metadata.get("selected_threshold")
+        if selected_threshold is not None:
+            threshold = float(selected_threshold)
+            if not np.isfinite(threshold) or not 0.0 <= threshold <= 1.0:
+                raise ValueError("Benchmark metadata selected_threshold must be in [0, 1].")
+            expected_flags = (
+                predictions["predicted_probability"].to_numpy(dtype=float) >= threshold
+            ).astype("int8")
+            if not np.array_equal(expected_flags, predictions["risk_flag"].to_numpy(dtype="int8")):
+                raise ValueError(
+                    "Saved risk flags do not match the selected threshold in benchmark metadata. "
+                    "Use predictions and metadata from the same benchmark run."
+                )
     return joined, metadata
 
 
