@@ -84,7 +84,7 @@ Run:
 python -m src.evaluation.lightgbm_tuning_audit --n-iter 12 --cv-folds 3
 ~~~
 
-This searches additional LightGBM parameter configurations using cross-validation on the development partition only. It does not use the validation or final-test partitions, save a fitted model, replace the active model, or claim a new final benchmark.
+This searches additional LightGBM parameter configurations using cross-validation on the development partition only. When the benchmark metadata contains a dataset fingerprint, the script verifies the exact ID/target row order before tuning and records the fingerprint in its output. It does not use the validation or final-test partitions, save a fitted model, replace the active model, or claim a new final benchmark.
 
 Outputs:
 
