@@ -8,6 +8,7 @@ final-test partition and never retrains or replaces the active model.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
