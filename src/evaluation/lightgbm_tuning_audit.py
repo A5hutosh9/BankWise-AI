@@ -9,6 +9,7 @@ independent dataset or a newly reserved future cohort before promotion.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -69,6 +70,18 @@ def run_tuning(
     y = data[TARGET_COLUMN].astype("int8")
     if set(y.unique()) != {0, 1}:
         raise ValueError("TARGET must contain both binary classes.")
+
+    dataset_fingerprint = hashlib.sha256(
+        pd.util.hash_pandas_object(data[[ID_COLUMN, TARGET_COLUMN]], index=False)
+        .to_numpy()
+        .tobytes()
+    ).hexdigest()
+    expected_fingerprint = metadata.get("dataset_fingerprint_sha256")
+    if expected_fingerprint and dataset_fingerprint != expected_fingerprint:
+        raise ValueError(
+            "Enriched dataset fingerprint does not match the benchmark run. "
+            "Use the exact source dataset and row order from that benchmark."
+        )
 
     development_idx, _, _ = split_indices(y, seed=split_seed)
     if max_cv_rows and len(development_idx) > max_cv_rows:
