@@ -174,6 +174,32 @@ def to_dense(matrix):
     return np.asarray(matrix)
 
 
+def build_member_explainer(classifier, background_transformed):
+    """Build a SHAP explainer and return its output scale and optional masker.
+
+    TreeExplainer receives an explicit background dataset and does not need a
+    separate masker. Keeping the masker optional avoids a tree-model-only
+    UnboundLocalError during cleanup.
+    """
+    masker = None
+    if hasattr(classifier, "coef_"):
+        masker = shap.maskers.Independent(background_transformed)
+        explainer = shap.LinearExplainer(classifier, masker)
+        output_scale = "raw decision score"
+    elif hasattr(classifier, "feature_importances_"):
+        explainer = shap.TreeExplainer(
+            classifier,
+            data=background_transformed,
+            model_output="probability",
+        )
+        output_scale = "pre-calibration positive-class probability"
+    else:
+        raise TypeError(
+            f"SHAP support is not configured for {type(classifier).__name__}."
+        )
+    return explainer, masker, output_scale
+
+
 # ============================================================
 # EXPLAIN ONE APPLICANT
 # ============================================================
@@ -237,24 +263,11 @@ def explain_applicant(
             preprocessor.transform(applicant)
         )
 
-        if hasattr(classifier, "coef_"):
-            # Linear SHAP values are additive in the classifier decision score.
-            masker = shap.maskers.Independent(background_transformed)
-            explainer = shap.LinearExplainer(classifier, masker)
-            output_scale = "raw decision score"
-        elif hasattr(classifier, "feature_importances_"):
-            # Tree SHAP is evaluated in positive-class probability space so
-            # contributions can be interpreted as probability-point changes.
-            explainer = shap.TreeExplainer(
-                classifier,
-                data=background_transformed,
-                model_output="probability",
-            )
-            output_scale = "pre-calibration positive-class probability"
-        else:
-            raise TypeError(
-                f"SHAP support is not configured for {type(classifier).__name__}."
-            )
+        # Linear SHAP is additive in raw decision-score space. TreeSHAP is
+        # additive in the underlying tree's pre-calibration probability space.
+        explainer, masker, output_scale = build_member_explainer(
+            classifier, background_transformed
+        )
 
         values = explainer.shap_values(applicant_transformed)
         if isinstance(values, list):

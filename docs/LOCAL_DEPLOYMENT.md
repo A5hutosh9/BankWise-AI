@@ -68,6 +68,20 @@ The script compares local enriched training and test feature distributions, excl
 
 The first seed-20261207 drift run showed several bureau-derived features with large missingness differences between the enriched training and test tables (some over 50 percentage points). Treat these as a data-coverage or feature-pipeline investigation item first. Confirm that the same source tables, join keys, aggregation rules, row coverage and column definitions were applied to both train and test before interpreting them as population drift.
 
+## Run Phase 1–2 data and model reliability audits
+
+See [Phase 1–2: Data Quality and Model Reliability](PHASE_1_2_RELIABILITY.md) for the full interpretation guidance. From the repository root:
+
+~~~powershell
+python -m src.data.coverage_audit
+python -m src.evaluation.feature_drift
+python -m src.evaluation.threshold_stability_audit --n-bootstrap 1000
+python -m src.evaluation.model_reliability_audit --n-bootstrap 1000
+python -m src.evaluation.lightgbm_tuning_audit --n-iter 12 --cv-folds 3
+~~~
+
+The threshold audit needs the local advanced model artifact plus the exact enriched dataset used for the benchmark. The holdout reliability audit needs the saved final-test predictions and matching enriched source rows. The tuning audit uses development data only and never promotes or overwrites the active model. These tools create aggregate reports locally under `reports/`.
+
 ## Run Streamlit
 
 The Portfolio Demo can be opened immediately after installing dependencies. The local Applicant Assessment page requires the private artifacts described above.

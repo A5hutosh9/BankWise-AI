@@ -13,6 +13,7 @@ This is a research workflow, not an automated lending decision system.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -456,6 +457,11 @@ def main() -> None:
     missing = required - set(data.columns)
     if missing:
         raise ValueError(f"Required columns are missing: {sorted(missing)}")
+    dataset_fingerprint = hashlib.sha256(
+        pd.util.hash_pandas_object(data[[ID_COLUMN, TARGET_COLUMN]], index=False)
+        .to_numpy()
+        .tobytes()
+    ).hexdigest()
     if data[ID_COLUMN].duplicated().any():
         raise ValueError("Duplicate applicant IDs found.")
     if data[TARGET_COLUMN].isna().any():
@@ -552,6 +558,19 @@ def main() -> None:
         y_validation.to_numpy(), validation_probabilities
     )
     threshold_curve.to_csv(REPORT_DIR / "benchmark_validation_threshold_curve.csv", index=False)
+    validation_predictions = pd.DataFrame(
+        {
+            ID_COLUMN: ids[validation_idx],
+            "actual_target": y_validation.to_numpy(),
+            "predicted_probability": validation_probabilities,
+            "risk_flag_at_validation_selected_threshold": (
+                validation_probabilities >= selected_threshold
+            ).astype("int8"),
+        }
+    )
+    validation_predictions.to_csv(
+        REPORT_DIR / "benchmark_validation_predictions.csv", index=False
+    )
     validation_metrics = classification_report(
         y_validation.to_numpy(), validation_probabilities, selected_threshold
     )
@@ -602,6 +621,7 @@ def main() -> None:
                 "threshold_selection": "F2 maximization on validation partition only",
                 "split_proportions": {"development": 0.70, "validation": 0.15, "final_test": 0.15},
                 "split_seed": args.seed,
+                "dataset_fingerprint_sha256": dataset_fingerprint,
                 "development_rows": len(development_idx),
                 "validation_rows": len(validation_idx),
                 "final_test_rows": len(test_idx),
@@ -639,6 +659,7 @@ def main() -> None:
             "reports/benchmark_validation_threshold_curve.csv",
             "reports/benchmark_validation_calibration_bins.csv",
             "reports/final_benchmark_calibration_bins.csv",
+            "reports/benchmark_validation_predictions.csv",
             "reports/final_benchmark_group_metrics.csv",
             "reports/final_benchmark_fairness_summary.csv",
             "reports/final_benchmark_test_predictions.csv",

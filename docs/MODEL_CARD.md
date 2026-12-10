@@ -17,7 +17,7 @@ It is not a credit bureau score, loan-approval predictor, production underwritin
 - Training target: TARGET, the recorded payment-difficulty outcome.
 - The target is **not** a historical loan-approval label.
 - Advanced benchmark feature count: 390.
-- The latest expanded benchmark records a stratified 70% development / 15% validation / 15% final-test split with seed 20261207.
+- The latest expanded benchmark records a stratified 70% development / 15% validation / 15% final-test split with seed 20261207. The repository also provides validation-only threshold-stability bootstrap, final-holdout metric/subgroup uncertainty and development-only LightGBM tuning audits; their local outputs must be generated on the machine holding the private data and model artifact.
 - Five-fold candidate cross-validation uses up to 100,000 development rows.
 - Applicant-level datasets, model artifacts and generated prediction reports remain local and are excluded from the public repository.
 
@@ -61,7 +61,7 @@ The earlier fairness ablation demonstrates trade-offs: removing CODE_GENDER redu
 
 ## Explainability
 
-The live applicant SHAP workflow supports linear and tree-based benchmark candidates. Linear SHAP contributions are additive in raw decision-score space; TreeSHAP contributions are calculated in the underlying tree estimator's pre-calibration positive-class probability space. They do not explain the post-calibration probability directly. Background rows are sampled only from the development partition, using the benchmark seed recorded in local metadata. Saved global SHAP plots and precomputed example explanations belong to the earlier enriched Logistic Regression workflow unless regenerated. Explanations are model attributions, not causal explanations or proof that a feature caused an outcome.
+The live applicant SHAP workflow supports linear and tree-based benchmark candidates. Linear SHAP contributions are additive in raw decision-score space; TreeSHAP contributions are calculated in the underlying tree estimator's pre-calibration positive-class probability space. They do not explain the post-calibration probability directly. The tree explainer construction path keeps the linear masker optional so LightGBM explanations do not fail during cleanup. Background rows are sampled only from the development partition, using the benchmark seed recorded in local metadata. Saved global SHAP plots and precomputed example explanations belong to the earlier enriched Logistic Regression workflow unless regenerated. Explanations are model attributions, not causal explanations or proof that a feature caused an outcome.
 
 ## Limitations and risks
 
