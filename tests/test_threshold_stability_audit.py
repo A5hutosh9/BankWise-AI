@@ -17,7 +17,7 @@ class DeterministicProbabilityModel:
 
 def test_threshold_stability_run_audit_executes_and_checks_fingerprint(tmp_path, monkeypatch):
     row_count = 200
-    target = np.tile(np.array([0, 1], dtype=np.int8), row_count // 2)
+    target = np.tile(np.array([0, 1], dtype=np.int64), row_count // 2)
     signal = np.where(target == 1, 0.8, 0.2)
     data = pd.DataFrame({
         "SK_ID_CURR": np.arange(100_000, 100_000 + row_count, dtype=np.int64),
